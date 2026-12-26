@@ -68,6 +68,7 @@ public class SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter extends AbstractSing
 		// number of elements read in
 
 		boolean anonymize = false;
+		boolean leaf = false; // no child nodes since the last start element
 		int matches = 0;
 		
 		List<TextEvent> anonymizeContent = new ArrayList<>();
@@ -88,24 +89,22 @@ public class SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter extends AbstractSing
 		do {
 			// handle filtering
 			if(anonymize) {
-				if(event == XMLStreamConstants.END_ELEMENT) {
-					for(TextEvent textEvent : anonymizeContent) {
-						if(textEvent.type == XMLStreamConstants.CHARACTERS) {
-							writer.writeCharacters(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
-						} else {
-							writer.writeCData(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
-						}
-					}
-				} else {
-					for(TextEvent textEvent : anonymizeContent) {
-						if(textEvent.type == XMLStreamConstants.CHARACTERS) {
-							writer.writeCharacters(textEvent.value);
-						} else {
-							writer.writeCData(textEvent.value);
-						}
+				for(TextEvent textEvent : anonymizeContent) {
+					if(textEvent.type == XMLStreamConstants.CDATA) {
+						writer.writeCData(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
+					} else if((leaf && event == XMLStreamConstants.END_ELEMENT) || !textEvent.value.trim().isEmpty()) {
+						writer.writeCharacters(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
+					} else {
+						// whitespace between child nodes
+						writer.writeCharacters(textEvent.value);
 					}
 				}
 				anonymizeContent.clear();
+			}
+			if(event == XMLStreamConstants.START_ELEMENT) {
+				leaf = true;
+			} else if(event != XMLStreamConstants.CHARACTERS && event != XMLStreamConstants.CDATA) {
+				leaf = false;
 			}
 			switch (event) {
 			case XMLStreamConstants.START_ELEMENT:
@@ -150,18 +149,18 @@ public class SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter extends AbstractSing
 
 				break;
 			case XMLStreamConstants.END_ELEMENT:
-				anonymize = false;
-				
 				level--;
 				if(matches >= level) {
 					matches = level;
 				}
+				// anonymize the whole subtree
+				anonymize = attribute == null && matches == elementPaths.length;
 				writer.writeFullEndElement();
 				break;
 			case XMLStreamConstants.CHARACTERS: {
 					String s = reader.getText();
 					if (s != null) {
-						if(anonymize && level == matches) {
+						if(anonymize) {
 							anonymizeContent.add(new TextEvent(s, XMLStreamConstants.CHARACTERS));
 						} else if(s.length() > maxTextNodeLength) {
 							int length = findMaxTextNodeLength(s, maxTextNodeLength);

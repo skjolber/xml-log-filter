@@ -69,7 +69,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 					}
 				} while(offset < length);
 				if(offset < length) {
-					if(attribute == null && matches >= elementPaths.length && level == elementPaths.length && (type != Type.INCREMENT || chars[offset] != '/')) {
+					if(attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset] != '/')) {
 						// text followed by something else than the end tag, or preceded by child nodes
 						filter.addAnonymizeText(chars, sourceStart, offset - 1);
 						sourceStart = offset - 1;
@@ -79,7 +79,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 							if(type == Type.INCREMENT) {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(matches >= elementPaths.length && level == elementPaths.length) {
+								if(matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(sourceStart < offset - 1) {
 										filter.add(sourceStart, offset - 1, FILTER_ANON);
 									}
@@ -126,7 +126,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 								
 								offset = scanBeyondCDataEnd(chars, offset + 10, length); // + 11
 								
-								if((matches >= elementPaths.length && level == elementPaths.length)) {
+								if((matches >= elementPaths.length && (attribute == null || level == elementPaths.length))) {
 									if(offset - sourceStart > 0) {
 										filter.add(sourceStart + 3, offset - 3, FILTER_ANON);
 									}
@@ -198,7 +198,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 										offset = matchAttribute(chars, offset, length, attribute, filter);
 									}
 								}
-							} else if(level == 1) {
+							} else if(level == 1 && (attribute != null || matches < elementPaths.length)) {
 								sourceStart = offset; // start of element name
 
 								// scan to end of local name

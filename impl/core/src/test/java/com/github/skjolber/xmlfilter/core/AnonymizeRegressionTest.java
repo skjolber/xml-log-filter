@@ -72,19 +72,48 @@ public class AnonymizeRegressionTest {
 			assertFiltered("<a><b>SECRET<?x y?>SECRET</b>z</a>", "<a><b>[*****]<?xy?>[*****]</b>z</a>", expression);
 			assertFiltered("<a><b>SECRET<![CDATA[SECRET]]>SECRET</b>z</a>", "<a><b>[*****]<![CDATA[[*****]]]>[*****]</b>z</a>", expression);
 			assertFiltered("<a><b>SECRET<i/>SECRET</b>z</a>", "<a><b>[*****]<i/>[*****]</b>z</a>", expression);
-			assertFiltered("<a><b>SECRET<i>y</i>SECRET<i>y</i><![CDATA[SECRET]]></b>z</a>", "<a><b>[*****]<i>y</i>[*****]<i>y</i><![CDATA[[*****]]]></b>z</a>", expression);
+			assertFiltered("<a><b>SECRET<i>y</i>SECRET<i>y</i><![CDATA[SECRET]]></b>z</a>", "<a><b>[*****]<i>[*****]</i>[*****]<i>[*****]</i><![CDATA[[*****]]]></b>z</a>", expression);
 		}
 	}
 
 	@Test
 	public void whitespaceBetweenChildrenIsNotAnonymized() {
-		assertFiltered("<a><b>\n  <i>y</i>\n  <i>y</i>\n</b></a>", "<a><b><i>y</i><i>y</i></b></a>", "/a/b");
-		assertFiltered("<a><b>\n  <i>y</i>\n  <i>y</i>\n</b></a>", "<a><b><i>y</i><i>y</i></b></a>", "//b");
+		assertFiltered("<a><b>\n  <i>y</i>\n  <i>y</i>\n</b></a>", "<a><b><i>[*****]</i><i>[*****]</i></b></a>", "/a/b");
+		assertFiltered("<a><b>\n  <i>y</i>\n  <i>y</i>\n</b></a>", "<a><b><i>[*****]</i><i>[*****]</i></b></a>", "//b");
 	}
 
 	@Test
 	public void nestedAnyElement() {
 		assertFiltered("<b>SECRET<b>SECRET</b>SECRET</b>", "<b>[*****]<b>[*****]</b>[*****]</b>", "//b");
+	}
+
+	@Test
+	public void subtree() {
+		String[][] expressions = {{"/a/b"}, {"/a/b", "/x/y"}, {"//b"}, {"/a/b", "//d"}, {"/a/b", "/a/b/c/d"}};
+		for(String[] expression : expressions) {
+			assertFiltered("<a><x>1</x><b><c>SECRET<d>SECRET</d><e/></c><f><![CDATA[SECRET]]></f></b><x>2</x><b><c>SECRET</c></b><b/><x>3</x></a>", 
+					"<a><x>1</x><b><c>[*****]<d>[*****]</d><e/></c><f><![CDATA[[*****]]]></f></b><x>2</x><b><c>[*****]</c></b><b/><x>3</x></a>", expression);
+		}
+	}
+
+	@Test
+	public void pruneWithinAnonymizedSubtree() {
+		for(boolean indent : new boolean[]{false, true}) {
+			for(int maxLength : new int[]{-1, 1000}) {
+				DefaultXmlFilterFactory factory = new DefaultXmlFilterFactory();
+				factory.setIndent(indent);
+				factory.setMaxTextNodeLength(maxLength);
+				factory.setAnonymizeFilters("/a/b");
+				factory.setPruneFilters("/a/b/c");
+				assertEquals("<a><b>[*****]<c><!--[SUBTREEREMOVED]--></c><d>[*****]</d></b><e>x</e></a>", 
+						factory.newXmlFilter().process("<a><b>SECRET<c><d>SECRET</d></c><d>SECRET</d></b><e>x</e></a>").replaceAll("\\s", ""));
+			}
+		}
+	}
+
+	@Test
+	public void attributeFilterDoesNotAnonymizeSubtree() {
+		assertFiltered("<a><b k='SECRET'><c>x</c></b></a>", "<a><bk='[*****]'><c>x</c></b></a>", "/a/b/@k");
 	}
 
 	@Test

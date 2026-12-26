@@ -75,7 +75,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 			while(offset < length) {
 	
 				if(chars[offset] == '<') {
-					if(filterType == FilterType.ANON && attribute == null && matches >= elementPaths.length && level == elementPaths.length && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
+					if(filterType == FilterType.ANON && attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
 						// text followed by something else than the end tag, or preceded by child nodes
 						if(!isWhitespace(chars, sourceStart, offset)) {
 							buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
@@ -97,7 +97,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 							} else {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(filterType == FilterType.ANON && matches >= elementPaths.length && level == elementPaths.length) {
+								if(filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(sourceStart < offset) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 									
@@ -167,7 +167,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 								
 								offset = scanBeyondCDataEnd(chars, offset + 2, length);
 									
-								if((filterType == FilterType.ANON && matches >= elementPaths.length && level == elementPaths.length)) {
+								if((filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length))) {
 									if(offset - sourceStart - 3 > 0) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 									

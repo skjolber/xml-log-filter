@@ -119,6 +119,8 @@ or a simple any-level element search
 
 which cannot target attributes.
 
+Anonymizing an element covers all text and CDATA in its subtree, including child elements. Attributes are only anonymized by attribute expressions.
+
 #### Prune
 Supported syntax:
 

@@ -23,8 +23,6 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondSta
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanProcessingInstructionEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.skipSubtree;
 
-import java.util.BitSet;
-
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
 import com.github.skjolber.xmlfilter.filter.MultiCharArrayXPathFilter;
 
@@ -48,7 +46,7 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 		final int[] attributeMatches = new int[attributeFilters.length];
 		
 		boolean anon = false;
-		final BitSet anyAnon = new BitSet(); // levels anonymized by any-path filters
+		int anonLevel = 0; // level of the outermost anonymized element, 0 if none
 		
 		CharArrayFilter filter = new CharArrayFilter();
 		
@@ -89,10 +87,11 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 
 							if(level < elementFilterStart.length) {
 								constrainMatches(elementMatches, level);
-								
-								anon = matchAnon(elementMatches, level) || anyAnon.get(level);
-							} else {
-								anon = anyAnon.get(level);
+							}
+							if(level < anonLevel) {
+								// end of anonymized subtree
+								anonLevel = 0;
+								anon = false;
 							}
 							if(level < attributeFilterStart.length) {
 								constrainAttributeMatches(attributeMatches, level);
@@ -164,7 +163,6 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 							level++;
 
 							boolean prune = false;
-							anon = false;
 
 							// scan to end of local name
 							offset += 1; // skip < and a character
@@ -196,12 +194,16 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 							
 							if(anyElementFilters != null) {
 								FilterType filterType = matchAnyElements(chars, sourceStart, offset);
-								anyAnon.set(level, filterType == FilterType.ANON);
 								if(filterType == FilterType.ANON) {
 									anon = true;
 								} else if(filterType == FilterType.PRUNE) {
 									prune = true;
 								}
+							}
+
+							if(anon && anonLevel == 0) {
+								// anonymize the whole subtree
+								anonLevel = level;
 							}
 
 							if(level < attributeFilterStart.length) {
@@ -221,10 +223,11 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 								// constrain matches
 								if(level < elementFilterStart.length) {
 									constrainMatches(elementMatches, level);
-									
-									anon = matchAnon(elementMatches, level) || anyAnon.get(level);
-								} else {
-									anon = anyAnon.get(level);
+								}
+								if(level < anonLevel) {
+									// end of anonymized subtree
+									anonLevel = 0;
+									anon = false;
 								}
 								if(level < attributeFilterStart.length) {
 									constrainAttributeMatches(attributeMatches, level);

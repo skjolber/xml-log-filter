@@ -213,17 +213,6 @@ public abstract class AbstractMultiXPathFilter extends AbstractXPathFilter {
 		constrain(attributeFilterStart, matches, level);
 	}
 	
-	protected boolean matchAnon(int[] matches, int level) {
-		for(int i = elementFilterStart[level]; i < matches.length; i++) {
-			if(matches[i] == elementFilters[i].getLength()) {
-				if(elementFilters[i].getFilterType() == FilterType.ANON) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-	
 	protected static void constrain(int[] filter, int[] matches, int level) {
 		for(int i = filter[level]; i < matches.length; i++) {
 			if(matches[i] > level) {

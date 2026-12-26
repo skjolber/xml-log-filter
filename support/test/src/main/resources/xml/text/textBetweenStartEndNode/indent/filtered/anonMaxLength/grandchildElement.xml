@@ -1,8 +1,8 @@
 <aparent>
 	<achild>
-		<achild>text</achild>
-		<achild><![CDATA[cdata]]></achild>
-		<anotherchild>text</anotherchild>
+		<achild>[*****]</achild>
+		<achild><![CDATA[[*****]]]></achild>
+		<anotherchild>[*****]</anotherchild>
 		<!-- comment -->
 		<empty></empty>
 		<?target data?>

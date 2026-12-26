@@ -44,4 +44,17 @@ public class MaxFilterMatchesTest {
 		assertEquals("<Envelope><Header><S k='[*****]'/><S k='[*****]'/><S k='3'/></Header><Body>x</Body></Envelope>", 
 				new SingleXPathAnonymizeSoapHeaderXmlFilter(true, "/Envelope/Header/S/@k", 2).process(xml));
 	}
+
+	@Test
+	public void anonymizeSubtreeCountsMatchingElement() {
+		String xml = soap("<u>1</u><p>1</p>", "<u>2</u>", "3");
+		assertEquals(soap("<u>" + ANON + "</u><p>" + ANON + "</p>", "<u>" + ANON + "</u>", "3"), 
+				new SingleXPathAnonymizeSoapHeaderXmlFilter(true, "/Envelope/Header/S", 2).process(xml));
+	}
+
+	@Test
+	public void anonymizeSubtreeIncludesBody() {
+		assertEquals("<Envelope><Header><S>" + ANON + "</S></Header><Body>" + ANON + "</Body></Envelope>", 
+				new SingleXPathAnonymizeSoapHeaderXmlFilter(true, "/Envelope", -1).process("<Envelope><Header><S>1</S></Header><Body>x</Body></Envelope>"));
+	}
 }
