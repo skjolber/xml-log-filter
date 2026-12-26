@@ -29,7 +29,7 @@ public class LoggingFeatureRegressionTest {
 	private static final String XML = "<a><b>SECRET</b><c>v</c></a>";
 
 	private final TestEventSender sender = new TestEventSender();
-	private final LoggingFeature feature = new LoggingFeature(sender);
+	private LoggingFeature feature = new LoggingFeature(sender);
 
 	private static Message message() {
 		Message message = new MessageImpl();
@@ -82,26 +82,95 @@ public class LoggingFeatureRegressionTest {
 		return sender.getEvents().get(0).getPayload();
 	}
 
-	@Test
-	public void truncatedPayloadIsAnonymized() throws Exception {
-		feature.setAnonymizeFilters("/a/b");
-		feature.setDiscThreshold(20);
-		assertEquals("<a><b>[*****]</b><c>v", in());
-		assertTrue(sender.getEvents().get(0).isTruncated());
+	private String writer() throws Exception {
+		Message message = message();
+		message.setContent(Writer.class, new OutputStreamWriter(new ByteArrayOutputStream(), StandardCharsets.UTF_8));
+		handle(provider().getOutInterceptors(), message);
+		Writer writer = message.getContent(Writer.class);
+		for(char c : XML.toCharArray()) {
+			writer.write(c);
+		}
+		writer.close();
+		return payload();
+	}
+
+	private boolean truncated() {
+		return sender.getEvents().get(0).isTruncated();
 	}
 
 	@Test
-	public void truncatedOutPayloadIsPruned() throws Exception {
+	public void limitIsAppliedAfterFiltering() throws Exception {
+		String filtered = "<a><b>[*****]</b><c>v</c></a>";
+		// all possible limits, including within the sensitive value 
+		for(int limit = 1; limit <= filtered.length() + 1; limit++) {
+			String expected = filtered.substring(0, Math.min(limit, filtered.length()));
+			for(int memory : new int[]{-1, 5, 1000}) {
+				for(int k = 0; k < 3; k++) {
+					sender.getEvents().clear();
+					feature = new LoggingFeature(sender);
+					feature.setAnonymizeFilters("/a/b");
+					feature.setDiscThreshold(limit);
+					feature.setInMemThreshold(memory);
+					
+					assertEquals(expected, k == 0 ? in() : k == 1 ? out() : writer(), k + " " + limit + " " + memory);
+					assertEquals(limit < filtered.length(), truncated());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void limitIsAppliedAfterPruning() throws Exception {
 		feature.setPruneFilters("/a/b");
-		feature.setDiscThreshold(20);
-		assertEquals("<a><b><!-- [SUBTREE REMOVED] --></b><c>v", out());
+		feature.setDiscThreshold(45);
+		assertEquals("<a><b><!-- [SUBTREE REMOVED] --></b><c>v</c></a>".substring(0, 45), out());
 	}
 
 	@Test
-	public void payloadCutWithinSensitiveValueIsAnonymized() throws Exception {
+	public void filterAddedAfterInitialization() throws Exception {
+		provider();
 		feature.setAnonymizeFilters("/a/b");
-		feature.setDiscThreshold(9);
-		assertEquals("<a><b>[*****]", in());
+		feature.setDiscThreshold(20);
+		assertEquals("<a><b>[*****]</b><c>", in());
+	}
+
+	@Test
+	public void contentTypeSetWhileWriting() throws Exception {
+		feature.setAnonymizeFilters("/a/b");
+		feature.setDiscThreshold(20);
+		for(String contentType : new String[]{"text/xml", "text/plain"}) {
+			sender.getEvents().clear();
+			Message message = message();
+			message.remove(Message.CONTENT_TYPE);
+			message.setContent(OutputStream.class, new ByteArrayOutputStream());
+			handle(provider().getOutInterceptors(), message);
+			message.put(Message.CONTENT_TYPE, contentType);
+			OutputStream out = message.getContent(OutputStream.class);
+			String content = contentType.equals("text/xml") ? XML : "a long line of plain text";
+			out.write(content.getBytes(StandardCharsets.UTF_8));
+			out.close();
+			assertEquals(contentType.equals("text/xml") ? "<a><b>[*****]</b><c>" : content.substring(0, 20), payload());
+			assertTrue(truncated());
+		}
+	}
+
+	@Test
+	public void outWithoutLimit() throws Exception {
+		assertEquals(XML, out());
+		assertFalse(truncated());
+	}
+
+	@Test
+	public void writerWithoutLimit() throws Exception {
+		assertEquals(XML, writer());
+		assertFalse(truncated());
+	}
+
+	@Test
+	public void suppressedMessageIsNotCut() throws Exception {
+		feature.setAnonymizeFilters("/a/b");
+		feature.setDiscThreshold(5);
+		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, in("<a><b>SECRET</b>"));
 	}
 
 	@Test

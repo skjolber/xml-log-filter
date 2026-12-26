@@ -25,6 +25,9 @@ import org.apache.cxf.ext.logging.event.LogEvent;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.AbstractPhaseInterceptor;
 
+import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
+
 public abstract class AbstractLoggingInterceptor extends AbstractPhaseInterceptor<Message> {
 	
     private static final Set<String> BINARY_CONTENT_MEDIA_TYPES;
@@ -48,7 +51,22 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
         return contentType != null && contentType.startsWith(MULTIPART_CONTENT_MEDIA_TYPE);
     }
 
-    private static String safeGet(Message message, String key) {
+    protected static boolean isXmlContent(String contentType) {
+    	return contentType != null 
+    			&& contentType.indexOf("xml") >= 0 
+    			&& contentType.toLowerCase().indexOf("multipart/related") < 0;
+    }
+
+    /**
+     * Check whether a payload must be filtered as a whole, before applying any limits. 
+     * Filters cannot process incomplete documents.
+     */
+
+    protected static boolean isSensitiveXmlContent(XmlFilter xmlFilter, String contentType) {
+    	return isXmlContent(contentType) && AbstractXPathFilter.isSensitive(xmlFilter);
+    }
+
+    protected static String safeGet(Message message, String key) {
         if (!message.containsKey(key)) {
             return null;
         }
@@ -57,7 +75,7 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
     }
 
     protected int logThreshold = -1; // maximum payload logged (after filtering, in characters)
-    protected int discThreshold = -1; // maximum payload held on disc (before filtering, in bytes)
+    protected int discThreshold = -1; // maximum payload held on disc (before filtering, in bytes), or logged if there are anonymize or prune filters (after filtering, in characters)
     protected int memThreshold = -1; // maximum payload held in memory (before filtering, in bytes)
     
     protected boolean logBinary;

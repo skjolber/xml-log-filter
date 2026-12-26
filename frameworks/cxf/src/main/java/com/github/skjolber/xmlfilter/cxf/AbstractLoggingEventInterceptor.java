@@ -28,7 +28,6 @@ import org.apache.cxf.message.Message;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
-import com.github.skjolber.xmlfilter.filter.TruncatedXmlProcessor;
 
 public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInterceptor {
 	
@@ -64,48 +63,31 @@ public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInt
 	}
     
 	protected void filterPayload(final LogEvent event, String payload) {
-		String contentType = event.getContentType();
-		
-        String filtered;
-    	if (xmlFilter != null 
-    			&& (contentType != null 
-    			&& contentType.indexOf("xml") >= 0 
-    			&& contentType.toLowerCase().indexOf("multipart/related") < 0) 
-    			&& payload.length() > 0) {		
+        String filtered = payload;
+    	if (xmlFilter != null && isXmlContent(event.getContentType()) && payload.length() > 0) {
 	        try {
 	            filtered = xmlFilter.process(payload);
 	        } catch(RuntimeException e) {
 	            filtered = null;
 	        }
-	        if(filtered == null) {
-	        	if(AbstractXPathFilter.isSensitive(xmlFilter)) {
-	        		// never log the original content, but use what is possible if it was cut off
-	        		filtered = TruncatedXmlProcessor.process(xmlFilter, payload);
-	        		if(filtered != null) {
-	        			event.setTruncated(true);
-	        		} else {
-	        			filtered = CONTENT_SUPPRESSED;
-	        		}
-	        	} else {
-	        		filtered = payload;
-	        	}
+	        if(AbstractXPathFilter.isSensitive(xmlFilter)) {
+	        	// the limit was not applied before filtering 
+	        	filtered = filtered != null ? truncate(event, filtered, discThreshold) : CONTENT_SUPPRESSED;
+	        } else if(filtered == null) {
+	        	filtered = payload;
 	        }
-        } else {
-        	filtered = payload;
         }
         
-        if(filtered == null) {
-        	filtered = payload;
-        }
-        
-        // apply log limit
-        if(logThreshold != -1 && filtered.length() > logThreshold) {
-        	filtered = filtered.substring(0, logThreshold);
-        	
+        event.setPayload(truncate(event, filtered, logThreshold));
+	}
+
+	private static String truncate(LogEvent event, String payload, int limit) {
+        if(limit != -1 && payload.length() > limit) {
         	event.setTruncated(true);
+        	
+        	return payload.substring(0, limit);
         }
-        
-        event.setPayload(filtered);
+        return payload;
 	}
 	
 }

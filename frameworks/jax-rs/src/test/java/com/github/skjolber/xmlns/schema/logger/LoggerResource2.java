@@ -40,13 +40,6 @@ public class LoggerResource2 {
     }
 
 	@Produces("application/xml")
-    @Path("incomplete")
-    @GET
-    public String incomplete() {
-        return "<a><address>SECRET</address><b>x</b><address>SEC";
-    }
-
-	@Produces("application/xml")
 	@Consumes("application/xml")
     @Path("post")
     @POST

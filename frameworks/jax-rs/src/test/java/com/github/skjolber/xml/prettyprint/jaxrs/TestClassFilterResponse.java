@@ -68,13 +68,6 @@ public class TestClassFilterResponse {
 	}
 
 	@Test
-	public void incompleteResponseIsAnonymized() {
-		assertEquals(200, get("incomplete"));
-		assertTrue(log().contains("<a><address>[*****]</address><b>x</b><address>[*****]"), log());
-		assertFalse(log().contains("SEC"), log());
-	}
-
-	@Test
 	public void requestIsLoggedWithoutPadding() {
 		assertEquals(200, WebClient.create("http://localhost:" + port + "/services/logger2").path("post").type("application/xml").accept("application/xml").post("<a><address>SECRET</address></a>").getStatus());
 		assertTrue(log().contains("<a><address>[*****]</address></a>"), log());

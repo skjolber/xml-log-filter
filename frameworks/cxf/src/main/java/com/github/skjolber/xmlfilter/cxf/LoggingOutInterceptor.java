@@ -39,6 +39,8 @@ import org.apache.cxf.io.CachedOutputStreamCallback;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.Phase;
 
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
+
 /**
  * 
  */
@@ -86,16 +88,26 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
         if (memThreshold != -1) {
             newOut.setThreshold(memThreshold);
         }
-        if (discThreshold != -1) {
+        if (isLimited(message)) {
             newOut.setCacheLimit(discThreshold);
         }
         newOut.registerCallback(callback);
         return newOut;
     }
 
+    private boolean isLimited(Message message) {
+    	if(discThreshold == -1) {
+    		return false;
+    	}
+    	// sensitive content is limited after filtering. The content type might not be known yet.
+    	String contentType = safeGet(message, Message.CONTENT_TYPE);
+    	return contentType != null ? !isSensitiveXmlContent(xmlFilter, contentType) : !AbstractXPathFilter.isSensitive(xmlFilter);
+    }
+
     private class LogEventSendingWriter extends FilterWriter {
         StringWriter out2;
         int count;
+        private final int limit;
         Message message;
         private LogEventSender sender;
 		private int logThreshold;
@@ -111,11 +123,13 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             }
             this.logThreshold = logThreshold;
             this.discThreshold = discThreshold;
-            this.memThreshold = memThreshold;        }
+            this.memThreshold = memThreshold;
+            this.limit = isLimited(message) ? discThreshold : Integer.MAX_VALUE;
+        }
 
         public void write(int c) throws IOException {
             super.write(c);
-            if (out2 != null && count < discThreshold) {
+            if (out2 != null && count < limit) {
                 out2.write(c);
             }
             count++;
@@ -123,7 +137,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         public void write(char[] cbuf, int off, int len) throws IOException {
             super.write(cbuf, off, len);
-            if (out2 != null && count < discThreshold) {
+            if (out2 != null && count < limit) {
                 out2.write(cbuf, off, len);
             }
             count += len;
@@ -131,7 +145,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         public void write(String str, int off, int len) throws IOException {
             super.write(str, off, len);
-            if (out2 != null && count < discThreshold) {
+            if (out2 != null && count < limit) {
                 out2.write(str, off, len);
             }
             count += len;
@@ -146,6 +160,11 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             
             String payload = w2.toString();
             if(count > payload.length()) {
+            	event.setTruncated(true);
+            }
+            
+            if(discThreshold != -1 && payload.length() > discThreshold && !isSensitiveXmlContent(xmlFilter, event.getContentType())) {
+            	payload = payload.substring(0, discThreshold);
             	event.setTruncated(true);
             }
             
@@ -201,16 +220,19 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         private void copyPayload(CachedOutputStream cos, final LogEvent event) {
             try {
+                // sensitive content is limited after filtering
+                int limit = isSensitiveXmlContent(xmlFilter, event.getContentType()) ? -1 : discThreshold;
+
                 StringBuilder payload = new StringBuilder((int)cos.size());
                 
                 String encoding = (String)message.get(Message.ENCODING);
                 if (StringUtils.isEmpty(encoding)) {
-                    cos.writeCacheTo(payload, discThreshold);
+                    cos.writeCacheTo(payload, limit);
                 } else {
-                    cos.writeCacheTo(payload, encoding, discThreshold);
+                    cos.writeCacheTo(payload, encoding, limit);
                 }
                 
-                if(discThreshold < cos.size()) {
+                if(limit != -1 && limit < cos.size()) {
                 	event.setTruncated(true);
                 }
                 
