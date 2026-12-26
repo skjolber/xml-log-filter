@@ -39,8 +39,6 @@ import org.apache.cxf.io.CachedOutputStreamCallback;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.Phase;
 
-import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
-
 /**
  * 
  */
@@ -88,20 +86,11 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
         if (memThreshold != -1) {
             newOut.setThreshold(memThreshold);
         }
-        if (isLimited(message)) {
+        if (discThreshold != -1) {
             newOut.setCacheLimit(discThreshold);
         }
         newOut.registerCallback(callback);
         return newOut;
-    }
-
-    private boolean isLimited(Message message) {
-    	if(discThreshold == -1) {
-    		return false;
-    	}
-    	// sensitive content is limited after filtering. The content type might not be known yet.
-    	String contentType = safeGet(message, Message.CONTENT_TYPE);
-    	return contentType != null ? !isSensitiveXmlContent(xmlFilter, contentType) : !AbstractXPathFilter.isSensitive(xmlFilter);
     }
 
     private class LogEventSendingWriter extends FilterWriter {
@@ -124,7 +113,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             this.logThreshold = logThreshold;
             this.discThreshold = discThreshold;
             this.memThreshold = memThreshold;
-            this.limit = isLimited(message) ? discThreshold : Integer.MAX_VALUE;
+            this.limit = discThreshold != -1 ? discThreshold : Integer.MAX_VALUE;
         }
 
         public void write(int c) throws IOException {
@@ -159,12 +148,10 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             }
             
             String payload = w2.toString();
-            if(count > payload.length()) {
-            	event.setTruncated(true);
+            if(payload.length() > limit) {
+            	payload = payload.substring(0, limit);
             }
-            
-            if(discThreshold != -1 && payload.length() > discThreshold && !isSensitiveXmlContent(xmlFilter, event.getContentType())) {
-            	payload = payload.substring(0, discThreshold);
+            if(count > payload.length()) {
             	event.setTruncated(true);
             }
             
@@ -220,19 +207,16 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         private void copyPayload(CachedOutputStream cos, final LogEvent event) {
             try {
-                // sensitive content is limited after filtering
-                int limit = isSensitiveXmlContent(xmlFilter, event.getContentType()) ? -1 : discThreshold;
-
                 StringBuilder payload = new StringBuilder((int)cos.size());
                 
                 String encoding = (String)message.get(Message.ENCODING);
                 if (StringUtils.isEmpty(encoding)) {
-                    cos.writeCacheTo(payload, limit);
+                    cos.writeCacheTo(payload, discThreshold);
                 } else {
-                    cos.writeCacheTo(payload, encoding, limit);
+                    cos.writeCacheTo(payload, encoding, discThreshold);
                 }
                 
-                if(limit != -1 && limit < cos.size()) {
+                if(discThreshold != -1 && discThreshold < cos.size()) {
                 	event.setTruncated(true);
                 }
                 

@@ -14,6 +14,7 @@ Features:
 
   * [High-performance] filtering of XML
     * Max text and/or CDATA node sizes
+    * Max document size
     * Anonymize of element and/or attribute contents
     * Removal of subtrees
     * Indenting (pretty-printing) for use in testing
@@ -64,6 +65,32 @@ yields output like (at a smaller max length)
 ```
 
 for CDATA and correspondingly for text nodes.
+
+### Max document size
+Use the `MaxSizeXmlFilter` in front of another filter to only process the first part of a document. 
+
+```java
+XmlFilter maxSizeFilter = new MaxSizeXmlFilter(1024);
+
+String limited = maxSizeFilter.process(xml);
+if(limited != null) {
+    String filtered = filter.process(limited);
+}
+```
+
+The document is cut at the max size, and all open elements are closed. So at max size 23
+
+```xml
+<parent><child>abcdefgh</child><child>ijkl</child></parent>
+```
+
+results in
+
+```xml
+<parent><child>abcdefgh</child></parent>
+```
+
+The end tags which are added come in addition to the max size. Input which already is incomplete is closed in the same way.
 
 ### Anonymizing attributes and/or elements
 Configuring
@@ -147,7 +174,7 @@ See this [visualization] and the [JMH] module for running detailed benchmarks.
 ## Background
 The project is intended as a complimentary tool for use alongside XML frameworks, such as SOAP- or XML-based REST stacks. Its primary use-case is processing to-be logged XML. The project relies on the fact that such frameworks have very good error handling, like schema validation, to apply a simplified view of the XML syntax, basically handling only the happy-case of a well-formed document. The frameworks themselves detect invalid documents and handle them as raw content. 
 
-If anonymize or prune filters are configured, the CXF and JAX-RS modules filter the whole document before applying any size limit. This means that for XML, the CXF `discThreshold` then limits what is logged, not how much is buffered. If the document cannot be filtered, `--- Content suppressed ---` is logged instead of the raw content.
+If a document cannot be filtered, the CXF and JAX-RS modules log `--- Content suppressed ---` instead of the raw content whenever anonymize or prune filters are configured. The CXF `discThreshold` uses the max document size filter, so documents above the limit are cut, but still filtered.
 
 # See also
 See projects

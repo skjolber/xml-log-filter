@@ -69,6 +69,15 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
         
     }
 
+    @Override
+    protected int getMaxPayloadSize() {
+    	// see LoggingAccumulatorInteceptor
+    	if(discThreshold > 0) {
+    		return discThreshold;
+    	}
+    	return memThreshold > 0 ? memThreshold : -1;
+    }
+
     private void addContent(Message message, final LogEvent event) {
         try {
             CachedOutputStream cos = message.getContent(CachedOutputStream.class);
@@ -96,7 +105,7 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
         }
 
         StringBuilder payload;
-        if(isLimited(event) && cos.size() > discThreshold) {
+        if(discThreshold != -1 && cos.size() > discThreshold) {
             payload = new StringBuilder(discThreshold);
             event.setTruncated(true);
         } else {
@@ -113,7 +122,7 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
         event.setFullContentFile(writer.getTempFile());
         
         StringBuilder payload;
-        if(isLimited(event) && writer.size() > discThreshold) {
+        if(discThreshold != -1 && writer.size() > discThreshold) {
             payload = new StringBuilder(discThreshold);
             
             event.setTruncated(true);
@@ -124,10 +133,6 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
         writer.writeCacheTo(payload, payload.capacity());
         
         filterPayload(event, payload.toString());
-    }
-
-    private boolean isLimited(LogEvent event) {
-    	return discThreshold != -1 && !isSensitiveXmlContent(xmlFilter, event.getContentType());
     }
 
     public void setXmlFilter(XmlFilter xmlFilter) {

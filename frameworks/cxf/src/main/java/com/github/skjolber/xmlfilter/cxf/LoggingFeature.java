@@ -55,7 +55,7 @@ public class LoggingFeature extends AbstractFeature {
     protected Set<String> sensitiveProtocolHeaders = new HashSet<>();
 
     protected int logThreshold = -1; // maximum payload logged (after filtering, in characters)
-    protected int discThreshold = -1; // maximum payload held on disc (before filtering, in bytes), or logged if there are anonymize or prune filters (after filtering, in characters)
+    protected int discThreshold = -1; // maximum payload held on disc (before filtering, in bytes)
     protected int memThreshold = -1; // maximum payload held in memory (before filtering, in bytes)
     
     protected boolean logBinary;
@@ -80,8 +80,6 @@ public class LoggingFeature extends AbstractFeature {
     	if(xmlFilter == null) {
 	    	xmlFilter = factory.newXmlFilter();
     	}
-    	
-    	accumulator.setXmlFilter(xmlFilter);
     	
     	if(in == null) {
     		in = new LoggingInInterceptor(sender);
@@ -121,6 +119,8 @@ public class LoggingFeature extends AbstractFeature {
     }
 
     public void setInMemThreshold(int inMemThreshold) {
+    	this.memThreshold = inMemThreshold;
+    	
     	if(in != null) {
 	        in.setInMemThreshold(inMemThreshold);
 	        out.setInMemThreshold(inMemThreshold);
@@ -195,7 +195,6 @@ public class LoggingFeature extends AbstractFeature {
 		if(xmlFilter != null) {
 			xmlFilter = factory.newXmlFilter();
 			
-			accumulator.setXmlFilter(xmlFilter);
         	in.setXmlFilter(xmlFilter);
         	out.setXmlFilter(xmlFilter);
 		}

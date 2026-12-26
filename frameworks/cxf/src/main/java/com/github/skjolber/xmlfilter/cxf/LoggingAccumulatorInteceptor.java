@@ -31,8 +31,6 @@ import org.apache.cxf.io.DelegatingInputStream;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.Phase;
 
-import com.github.skjolber.xmlfilter.XmlFilter;
-
 /**
  * Caches part of an input. 
  * <br> <br>
@@ -47,8 +45,6 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
     
     protected int discThreshold = -1;
     protected int inMemThreshold = -1;
-
-    protected XmlFilter xmlFilter;
 
     /**
      * Instantiates a new WireTapIn
@@ -87,11 +83,8 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
     }
 
     private void handleInputStream(Message message, InputStream is) throws IOException {
-        // sensitive content is limited after filtering
-        boolean limited = !isSensitiveXmlContent(xmlFilter, safeGet(message, Message.CONTENT_TYPE));
-
         CachedOutputStream bos = new CachedOutputStream();
-        if (limited && discThreshold > 0) {
+        if (discThreshold > 0) {
             bos.setMaxSize(discThreshold);
         }
         if(inMemThreshold > 0) {
@@ -104,7 +97,7 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
         // we can stream the rest
         // never exceed the max size, as that would fail the whole request
         int limit = discThreshold > 0 ? discThreshold : Math.max(inMemThreshold, discThreshold);
-        copy(bis, bos, !limited || limit == -1 ? Integer.MAX_VALUE : limit);
+        copy(bis, bos, limit == -1 ? Integer.MAX_VALUE : limit);
         bos.flush();
         bis = new SequenceInputStream(bos.getInputStream(), bis);
 
@@ -128,10 +121,6 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
 			
 			length -= read;
 		} while(length > 0);
-	}
-
-	public void setXmlFilter(XmlFilter xmlFilter) {
-		this.xmlFilter = xmlFilter;
 	}
 
 	public void setDiscThreshold(int discThreshold) {

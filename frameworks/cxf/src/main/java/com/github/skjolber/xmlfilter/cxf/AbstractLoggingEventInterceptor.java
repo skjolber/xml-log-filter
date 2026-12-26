@@ -27,6 +27,7 @@ import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.Message;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.core.MaxSizeXmlFilter;
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
 
 public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInterceptor {
@@ -62,32 +63,67 @@ public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInt
 		this.logEventSender = logEventSender;
 	}
     
+    /**
+     * Get the max payload size, i.e. the limit applied when capturing the payload.
+     * 
+     * @return max size, or -1 if no limit
+     */
+
+	protected int getMaxPayloadSize() {
+		return discThreshold;
+	}
+
+	private String limit(String payload) {
+		int maxSize = getMaxPayloadSize();
+		if(maxSize == -1) {
+			return payload;
+		}
+		// the payload might be incomplete, make it well-formed
+		return new MaxSizeXmlFilter(maxSize).process(payload);
+	}
+
 	protected void filterPayload(final LogEvent event, String payload) {
-        String filtered = payload;
-    	if (xmlFilter != null && isXmlContent(event.getContentType()) && payload.length() > 0) {
+		String contentType = event.getContentType();
+		
+        String filtered;
+    	if (xmlFilter != null 
+    			&& (contentType != null 
+    			&& contentType.indexOf("xml") >= 0 
+    			&& contentType.toLowerCase().indexOf("multipart/related") < 0) 
+    			&& payload.length() > 0) {		
 	        try {
-	            filtered = xmlFilter.process(payload);
+	            String limited = limit(payload);
+	            if(!payload.equals(limited)) {
+	            	event.setTruncated(true);
+	            }
+	            filtered = limited != null ? xmlFilter.process(limited) : null;
 	        } catch(RuntimeException e) {
 	            filtered = null;
 	        }
-	        if(AbstractXPathFilter.isSensitive(xmlFilter)) {
-	        	// the limit was not applied before filtering 
-	        	filtered = filtered != null ? truncate(event, filtered, discThreshold) : CONTENT_SUPPRESSED;
-	        } else if(filtered == null) {
-	        	filtered = payload;
+	        if(filtered == null) {
+	        	// not well-formed
+	        	if(AbstractXPathFilter.isSensitive(xmlFilter)) {
+	        		filtered = CONTENT_SUPPRESSED;
+	        	} else {
+	        		filtered = payload;
+	        	}
 	        }
+        } else {
+        	filtered = payload;
         }
         
-        event.setPayload(truncate(event, filtered, logThreshold));
-	}
-
-	private static String truncate(LogEvent event, String payload, int limit) {
-        if(limit != -1 && payload.length() > limit) {
-        	event.setTruncated(true);
-        	
-        	return payload.substring(0, limit);
+        if(filtered == null) {
+        	filtered = payload;
         }
-        return payload;
+        
+        // apply log limit
+        if(logThreshold != -1 && filtered.length() > logThreshold) {
+        	filtered = filtered.substring(0, logThreshold);
+        	
+        	event.setTruncated(true);
+        }
+        
+        event.setPayload(filtered);
 	}
 	
 }

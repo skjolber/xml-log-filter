@@ -24,6 +24,10 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.junit.jupiter.api.Test;
 
+import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.core.MaxSizeXmlFilter;
+import com.github.skjolber.xmlfilter.core.SingleXPathAnonymizeXmlFilter;
+
 public class LoggingFeatureRegressionTest {
 
 	private static final String XML = "<a><b>SECRET</b><c>v</c></a>";
@@ -99,11 +103,14 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	@Test
-	public void limitIsAppliedAfterFiltering() throws Exception {
-		String filtered = "<a><b>[*****]</b><c>v</c></a>";
+	public void limitedPayloadIsFiltered() throws Exception {
+		XmlFilter filter = new SingleXPathAnonymizeXmlFilter(true, "/a/b");
 		// all possible limits, including within the sensitive value 
-		for(int limit = 1; limit <= filtered.length() + 1; limit++) {
-			String expected = filtered.substring(0, Math.min(limit, filtered.length()));
+		for(int limit = 1; limit <= XML.length() + 1; limit++) {
+			String limited = new MaxSizeXmlFilter(limit).process(XML);
+			String expected = limited != null ? filter.process(limited) : AbstractLoggingInterceptor.CONTENT_SUPPRESSED;
+			assertFalse(expected.contains("SE"));
+			
 			for(int memory : new int[]{-1, 5, 1000}) {
 				for(int k = 0; k < 3; k++) {
 					sender.getEvents().clear();
@@ -113,17 +120,29 @@ public class LoggingFeatureRegressionTest {
 					feature.setInMemThreshold(memory);
 					
 					assertEquals(expected, k == 0 ? in() : k == 1 ? out() : writer(), k + " " + limit + " " + memory);
-					assertEquals(limit < filtered.length(), truncated());
+					if(limit > XML.length()) {
+						assertFalse(truncated());
+					} else if(limit < XML.length() && !XML.equals(limited)) {
+						assertTrue(truncated());
+					}
 				}
 			}
 		}
 	}
 
 	@Test
-	public void limitIsAppliedAfterPruning() throws Exception {
+	public void payloadLimitedByMemoryThresholdIsFiltered() throws Exception {
+		feature.setAnonymizeFilters("/a/b");
+		feature.setInMemThreshold(9);
+		assertEquals("<a><b>[*****]</b></a>", in());
+		assertTrue(truncated());
+	}
+
+	@Test
+	public void limitedPayloadIsPruned() throws Exception {
 		feature.setPruneFilters("/a/b");
-		feature.setDiscThreshold(45);
-		assertEquals("<a><b><!-- [SUBTREE REMOVED] --></b><c>v</c></a>".substring(0, 45), out());
+		feature.setDiscThreshold(9);
+		assertEquals("<a><b><!-- [SUBTREE REMOVED] --></b></a>", out());
 	}
 
 	@Test
@@ -131,7 +150,7 @@ public class LoggingFeatureRegressionTest {
 		provider();
 		feature.setAnonymizeFilters("/a/b");
 		feature.setDiscThreshold(20);
-		assertEquals("<a><b>[*****]</b><c>", in());
+		assertEquals("<a><b>[*****]</b><c>v</c></a>", in());
 	}
 
 	@Test
@@ -149,7 +168,7 @@ public class LoggingFeatureRegressionTest {
 			String content = contentType.equals("text/xml") ? XML : "a long line of plain text";
 			out.write(content.getBytes(StandardCharsets.UTF_8));
 			out.close();
-			assertEquals(contentType.equals("text/xml") ? "<a><b>[*****]</b><c>" : content.substring(0, 20), payload());
+			assertEquals(contentType.equals("text/xml") ? "<a><b>[*****]</b><c>v</c></a>" : content.substring(0, 20), payload());
 			assertTrue(truncated());
 		}
 	}
@@ -169,8 +188,8 @@ public class LoggingFeatureRegressionTest {
 	@Test
 	public void suppressedMessageIsNotCut() throws Exception {
 		feature.setAnonymizeFilters("/a/b");
-		feature.setDiscThreshold(5);
-		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, in("<a><b>SECRET</b>"));
+		feature.setDiscThreshold(2);
+		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, in());
 	}
 
 	@Test
@@ -180,16 +199,17 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	@Test
-	public void truncatedPayloadIsLoggedIfNotSensitive() throws Exception {
-		feature.setDiscThreshold(20);
-		assertEquals(XML.substring(0, 20), in());
+	public void limitedPayloadIsWellformedIfNotSensitive() throws Exception {
+		feature.setDiscThreshold(19);
+		assertEquals("<a><b>SECRET</b><c></c></a>", in());
 	}
 
 	@Test
 	public void memoryThresholdAboveDiscThreshold() throws Exception {
 		feature.setDiscThreshold(20);
 		feature.setInMemThreshold(1000);
-		assertEquals(XML.substring(0, 20), in());
+		assertEquals(XML, in());
+		assertTrue(truncated());
 	}
 
 	@Test
