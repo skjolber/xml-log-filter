@@ -116,21 +116,6 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 		return false;
 	}
 
-	/**
-	 * Check whether pending text is part of mixed content, i.e. is not the sole text of a leaf element. 
-	 * Whitespace is assumed to be formatting between child nodes.
-	 * 
-	 * @param chars XML data
-	 * @param start text start offset
-	 * @param end text end offset, must be at a tag start
-	 * @param type type of the previous tag
-	 * @return true if there is text and it is part of mixed content
-	 */
-
-	protected static boolean isMixedContentText(final char[] chars, int start, int end, Type type) {
-		return (type != Type.INCREMENT || chars[end + 1] != '/') && !CharArrayFilter.isWhitespace(chars, start, end);
-	}
-
 	public String[] getAnonymizeFilters() {
 		return anonymizes;
 	}
