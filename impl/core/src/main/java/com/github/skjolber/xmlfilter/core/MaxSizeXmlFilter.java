@@ -1,11 +1,7 @@
 package com.github.skjolber.xmlfilter.core;
 
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_MAX_SIZE_MESSAGE_COMMENT;
-import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
-import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
-import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondStartElement;
-import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanProcessingInstructionEnd;
 
 import java.util.Arrays;
 
@@ -67,12 +63,26 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 		boolean cdata = false;
 
 		try {
+			scan:
 			while(offset < length) {
 
 				if(chars[offset] == '<') {
+					int markupStart = offset;
+
+					if(offset + 2 >= length) {
+						// cut within markup
+						break;
+					}
+
 					switch(chars[offset + 1]) {
 						case '/' : {  // end tag
-							offset = scanBeyondStartElement(chars, offset + 2, length);
+							offset = scanBeyond(chars, offset + 2, length, '>');
+							if(offset == -1) {
+								// cut within end element
+								offset = markupStart;
+
+								break scan;
+							}
 
 							level--;
 							if(level < 0) {
@@ -89,14 +99,27 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 
 							if(chars[offset + 2] == '-') {
 								// look for -->
-								offset = scanBeyondCommentEnd(chars, offset + 6, length);
+								offset = scanBeyondEnd(chars, offset + 6, length, '-');
 							} else if(chars[offset + 2] == '[') {
 								// look for ]]>
-								offset = scanBeyondCDataEnd(chars, offset + 11, length);
+								offset = scanBeyondEnd(chars, offset + 11, length, ']');
+								if(offset == -1 && level > 0 && markupStart + CDATA_START_LENGTH <= length) {
+									// cut within cdata, keep first part
+									offset = findCDATAEnd(chars, markupStart + CDATA_START_LENGTH, length);
+									cdata = true;
+
+									break scan;
+								}
 							} else {
 								// assume entity declaration
-								// look for >
+								// look for >, fails if cut as there is no root element yet
 								offset = scanBeyondDTDEnd(chars, offset + 2, length);
+							}
+							if(offset == -1) {
+								// cut within comment or cdata start
+								offset = markupStart;
+
+								break scan;
 							}
 							sourceStart = offset;
 
@@ -104,7 +127,13 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 						}
 						case '?' : {
 							// processing instruction
-							offset = scanProcessingInstructionEnd(chars, offset + 3, length);
+							offset = scanBeyondEnd(chars, offset + 3, length, '?');
+							if(offset == -1) {
+								// cut within processing instruction
+								offset = markupStart;
+
+								break scan;
+							}
 
 							// complete processing instruction
 							sourceStart = offset;
@@ -113,10 +142,16 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 						} 
 						default : {
 							// start element
-							int nameStart = offset + 1;
+							int nameStart = markupStart + 1;
 
 							// scan to end of start element
 							offset = scanBeyondStartTag(chars, nameStart, length);
+							if(offset == -1) {
+								// cut within start element
+								offset = markupStart;
+
+								break scan;
+							}
 
 							if(isEndOfLocalName(chars[nameStart])) {
 								return false;
@@ -144,17 +179,12 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 				offset++;
 			}
 
-			if(level > 0) {
+			if(offset == length && level > 0 && !cdata) {
 				// cut within text
 				offset = findTextEnd(chars, sourceStart, length);
 			}
-		} catch(ArrayIndexOutOfBoundsException e) {
-			// cut within markup, offset is still at the start of it
-			if(level > 0 && offset + CDATA_START_LENGTH <= length && chars[offset + 1] == '!' && chars[offset + 2] == '[') {
-				// keep first part of CDATA
-				offset = findCDATAEnd(chars, offset + CDATA_START_LENGTH, length);
-				cdata = true;
-			}
+		} catch(Exception e) {
+			return false;
 		}
 
 		if(!root) {
@@ -182,21 +212,48 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 		return true;
 	}
 
-	private static int scanBeyondStartTag(char[] chars, int offset, int limit) {
-		// unlike scanBeyondStartElement, skip attribute values; a tag cut within a value which contains > is not complete
+	// Reaching the limit is expected here, so unlike the scan methods in CharArrayFilter, return -1 instead of throwing an exception.
+
+	private static int scanBeyond(char[] chars, int offset, int limit, char c) {
 		while(offset < limit) {
+			if(chars[offset++] == c) {
+				return offset;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * Scan beyond the end of a comment, CDATA or processing instruction. 
+	 * 
+	 * @return offset one character past the end, or -1 if limit has been reached
+	 */
+
+	private static int scanBeyondEnd(char[] chars, int offset, int limit, char end) {
+		do {
+			offset = scanBeyond(chars, offset, limit, '>');
+		} while(offset != -1 && (chars[offset - 2] != end || (end != '?' && chars[offset - 3] != end)));
+
+		return offset;
+	}
+
+	/**
+	 * Scan beyond the end of a start tag. Attribute values are skipped, as they might contain >.
+	 * 
+	 * @return offset one character past the end, or -1 if limit has been reached
+	 */
+
+	private static int scanBeyondStartTag(char[] chars, int offset, int limit) {
+		while(offset != -1 && offset < limit) {
 			char c = chars[offset++];
 			if(c == '>') {
 				return offset;
 			} 
 			if(c == '"' || c == '\'') {
-				while(offset < limit && chars[offset] != c) {
-					offset++;
-				}
-				offset++;
+				offset = scanBeyond(chars, offset, limit, c);
 			}
 		}
-		throw new ArrayIndexOutOfBoundsException("Unable to find end");
+		return -1;
 	}
 
 	// AbstractXmlFilter.findMaxTextNodeLength and findMaxCDATANodeLength might exceed the limit, so do not use them here
