@@ -29,6 +29,7 @@ import com.github.skjolber.indent.Indent;
  *
  */
 
+@SuppressWarnings("java:S110") // inheritance depth: preferred over duplicating the parent implementation
 public class SingleXPathXmlIndentationFilter extends SingleXPathMaxNodeLengthXmlIndentationFilter {
 
 	public SingleXPathXmlIndentationFilter(boolean declaration, String expression, FilterType type, Indent indent) {

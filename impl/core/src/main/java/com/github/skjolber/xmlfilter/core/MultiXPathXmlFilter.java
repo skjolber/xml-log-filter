@@ -27,6 +27,7 @@ package com.github.skjolber.xmlfilter.core;
  *
  */
 
+@SuppressWarnings("java:S110") // inheritance depth: preferred over duplicating the parent implementation
 public class MultiXPathXmlFilter extends MultiXPathMaxNodeLengthXmlFilter {
 
 	public MultiXPathXmlFilter(boolean declaration, String[] anonymizes, String[] prunes) {

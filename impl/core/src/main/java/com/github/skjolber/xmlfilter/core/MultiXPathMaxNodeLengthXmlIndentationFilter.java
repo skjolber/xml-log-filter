@@ -68,7 +68,7 @@ public class MultiXPathMaxNodeLengthXmlIndentationFilter extends MultiCharArrayX
 		Type type = Type.NEITHER;
 		
 		try {
-			while(offset < length) {
+			while(offset < length - 3) {
 	
 				if(chars[offset] == '<') {
 					if(anon && isMixedContentText(chars, sourceStart, offset, type)) {
@@ -252,7 +252,7 @@ public class MultiXPathMaxNodeLengthXmlIndentationFilter extends MultiCharArrayX
 							
 							// scan to end of local name
 							offset+=2; // skip < and a character
-							while(offset < length) {
+							while(offset < length - 3) {
 								if(chars[offset] == ':') {
 									// ignore namespace
 									buffer.append(chars, sourceStart, offset - sourceStart);

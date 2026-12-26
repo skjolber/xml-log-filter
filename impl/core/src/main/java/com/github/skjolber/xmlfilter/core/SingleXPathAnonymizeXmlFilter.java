@@ -27,6 +27,7 @@ package com.github.skjolber.xmlfilter.core;
  *
  */
 
+@SuppressWarnings("java:S110") // inheritance depth: preferred over duplicating the parent implementation
 public class SingleXPathAnonymizeXmlFilter extends SingleXPathAnonymizeMaxNodeLengthXmlFilter {
 
 	public SingleXPathAnonymizeXmlFilter(boolean declaration, String expression) {
