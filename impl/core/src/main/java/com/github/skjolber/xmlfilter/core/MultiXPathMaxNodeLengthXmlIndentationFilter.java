@@ -252,7 +252,7 @@ public class MultiXPathMaxNodeLengthXmlIndentationFilter extends MultiCharArrayX
 							
 							// scan to end of local name
 							offset+=2; // skip < and a character
-							while(offset < length - 3) {
+							while(offset < length) {
 								if(chars[offset] == ':') {
 									// ignore namespace
 									buffer.append(chars, sourceStart, offset - sourceStart);
