@@ -89,6 +89,17 @@ public class MaxSizeXmlFilterTest {
 	}
 
 	@Test
+	public void markupStartDoesNotOverlapEnd() {
+		for(String xml : new String[]{"<a><!--> x --><b/></a>", "<a><!----><b/></a>", "<a><![CDATA[]>]]><b/></a>", "<a><![CDATA[]]><b/></a>", "<a><?x?><b/></a>"}) {
+			assertEquals(xml, process(xml, xml.length()));
+			for(int i = 3; i < xml.length(); i++) {
+				assertWellformed(process(xml, i));
+			}
+		}
+		assertEquals("<a></a>", process("<a><!--> x --><b/></a>", 13));
+	}
+
+	@Test
 	public void names() {
 		assertEquals("<x:a k='/>'><b\n><c\tk=\"'\"></c></b></x:a>", process("<x:a k='/>'><b\n><c\tk=\"'\">"));
 	}

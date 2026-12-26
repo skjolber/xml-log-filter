@@ -1,6 +1,10 @@
 package com.github.skjolber.xmlfilter.core;
 
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondStartElement;
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanProcessingInstructionEnd;
 
 import java.util.Arrays;
 
@@ -21,11 +25,8 @@ import com.github.skjolber.xmlfilter.filter.AbstractXmlFilter;
 
 public class MaxSizeXmlFilter extends AbstractXmlFilter {
 
-	private static final char[] CDATA_START = "<![CDATA[".toCharArray();
-	private static final char[] CDATA_END = "]]>".toCharArray();
-	private static final char[] COMMENT_START = "<!--".toCharArray();
-	private static final char[] COMMENT_END = "-->".toCharArray();
-	private static final char[] PROCESSING_INSTRUCTION_END = "?>".toCharArray();
+	private static final int CDATA_START_LENGTH = "<![CDATA[".length();
+	private static final String CDATA_END = "]]>";
 
 	private final int maxSize;
 
@@ -70,52 +71,37 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 				break;
 			}
 
-			// find the end of the markup, or -1 if incomplete
 			char type = markup + 1 < limit ? chars[markup + 1] : 0;
-			if(type == '!') {
-				if(startsWith(chars, markup, limit, CDATA_START)) {
-					offset = scanBeyond(chars, markup + CDATA_START.length, limit, CDATA_END);
-					if(offset == -1 && level > 0) {
-						end = findCDATAEnd(chars, markup + CDATA_START.length, limit);
-						cdata = true;
-						break;
-					}
-				} else if(startsWith(chars, markup, limit, COMMENT_START)) {
-					offset = scanBeyond(chars, markup + COMMENT_START.length, limit, COMMENT_END);
-				} else if(level == 0) {
-					offset = scanBeyondDTD(chars, markup + 2, limit);
+
+			offset = scanBeyondMarkup(chars, markup, limit, type, level);
+			if(offset == -1) {
+				if(level > 0 && type == '!' && markup + CDATA_START_LENGTH <= limit && chars[markup + 2] == '[') {
+					// keep first part of CDATA
+					end = findCDATAEnd(chars, markup + CDATA_START_LENGTH, limit);
+					cdata = true;
 				} else {
-					offset = -1; // first part of comment or CDATA
+					end = markup;
 				}
-			} else if(type == '?') {
-				offset = scanBeyond(chars, markup + 2, limit, PROCESSING_INSTRUCTION_END);
-			} else {
-				offset = scanBeyondTag(chars, markup + 1, limit);
-				if(offset != -1) {
-					if(type == '/') {
-						level--;
-						if(level < 0) {
-							return false;
-						}
-					} else {
-						if(isEndOfLocalName(type)) {
-							return false;
-						}
-						root = true;
-						if(chars[offset - 2] != '/') {
-							if(level == names.length) {
-								names = Arrays.copyOf(names, 2 * level);
-							}
-							names[level] = markup + 1;
-							level++;
-						}
-					}
-				}
+				break;
 			}
 
-			if(offset == -1) {
-				end = markup;
-				break;
+			if(type == '/') {
+				level--;
+				if(level < 0) {
+					return false;
+				}
+			} else if(type != '!' && type != '?') {
+				if(isEndOfLocalName(type)) {
+					return false;
+				}
+				root = true;
+				if(chars[offset - 2] != '/') {
+					if(level == names.length) {
+						names = Arrays.copyOf(names, 2 * level);
+					}
+					names[level] = markup + 1;
+					level++;
+				}
 			}
 		}
 
@@ -139,36 +125,44 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 		return true;
 	}
 
-	private static boolean startsWith(char[] chars, int offset, int limit, char[] value) {
-		if(limit - offset < value.length) {
-			return false;
-		}
-		for(int i = 0; i < value.length; i++) {
-			if(chars[offset + i] != value[i]) {
-				return false;
+	/**
+	 * Find the end of a tag, comment, CDATA, processing instruction or document type declaration.
+	 * 
+	 * @return offset one character past the end, or -1 if incomplete
+	 */
+
+	private static int scanBeyondMarkup(char[] chars, int offset, int limit, char type, int level) {
+		try {
+			switch(type) {
+				case '/' : 
+					return scanBeyondStartElement(chars, offset + 2, limit);
+				case '?' : 
+					return scanProcessingInstructionEnd(chars, offset + 3, limit);
+				case '!' : 
+					// skip the start and the first part of the end, so that they cannot overlap
+					if(offset + 2 < limit && chars[offset + 2] == '-') {
+						return scanBeyondCommentEnd(chars, offset + 6, limit);
+					} else if(offset + 2 < limit && chars[offset + 2] == '[') {
+						return scanBeyondCDataEnd(chars, offset + CDATA_START_LENGTH + 2, limit);
+					}
+					return level == 0 ? scanBeyondDTDEnd(chars, offset + 2, limit) : -1;
+				default : 
+					return scanBeyondStartTag(chars, offset + 1, limit);
 			}
+		} catch(ArrayIndexOutOfBoundsException e) {
+			// reached the limit
+			return -1;
 		}
-		return true;
 	}
 
-	private static int scanBeyond(char[] chars, int offset, int limit, char[] value) {
-		while(offset <= limit - value.length) {
-			if(chars[offset] == value[0] && startsWith(chars, offset, limit, value)) {
-				return offset + value.length;
-			}
-			offset++;
-		}
-		return -1;
-	}
-
-	private static int scanBeyondTag(char[] chars, int offset, int limit) {
+	private static int scanBeyondStartTag(char[] chars, int offset, int limit) {
+		// unlike scanBeyondStartElement, skip attribute values; a tag cut within a value which contains > is not complete
 		while(offset < limit) {
 			char c = chars[offset++];
 			if(c == '>') {
 				return offset;
 			} 
 			if(c == '"' || c == '\'') {
-				// skip attribute value
 				while(offset < limit && chars[offset] != c) {
 					offset++;
 				}
@@ -178,14 +172,7 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 		return -1;
 	}
 
-	private static int scanBeyondDTD(char[] chars, int offset, int limit) {
-		try {
-			int end = scanBeyondDTDEnd(chars, offset, limit);
-			return end <= limit ? end : -1;
-		} catch(ArrayIndexOutOfBoundsException e) {
-			return -1;
-		}
-	}
+	// AbstractXmlFilter.findMaxTextNodeLength and findMaxCDATANodeLength might exceed the limit, so do not use them here
 
 	private static int findTextEnd(char[] chars, int start, int end) {
 		// drop partial entity
