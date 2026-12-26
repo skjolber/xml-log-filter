@@ -95,7 +95,8 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
             ? ((DelegatingInputStream)is).getInputStream() : is;
 
         // we can stream the rest
-        int limit = Math.max(inMemThreshold, discThreshold);
+        // never exceed the max size, as that would fail the whole request
+        int limit = discThreshold > 0 ? discThreshold : Math.max(inMemThreshold, discThreshold);
         copy(bis, bos, limit == -1 ? Integer.MAX_VALUE : limit);
         bos.flush();
         bis = new SequenceInputStream(bos.getInputStream(), bis);

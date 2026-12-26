@@ -20,6 +20,7 @@ package com.github.skjolber.xmlfilter.filter;
 import java.util.Arrays;
 
 import com.github.skjolber.indent.Indent;
+import com.github.skjolber.xmlfilter.XmlFilter;
 
 public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 
@@ -97,6 +98,22 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 			elementPath[k] = intern(split[k + 1]);
 		}
 		return elementPath;
+	}
+
+	/**
+	 * Check whether a filter is configured to anonymize or prune, i.e. whether the original content 
+	 * must be considered sensitive if the filter is unable to process it.
+	 * 
+	 * @param filter filter to check, can be null
+	 * @return true if there is one or more anonymize or prune expressions
+	 */
+
+	public static boolean isSensitive(XmlFilter filter) {
+		if(filter instanceof AbstractXPathFilter) {
+			AbstractXPathFilter xpathFilter = (AbstractXPathFilter)filter;
+			return xpathFilter.anonymizes.length > 0 || xpathFilter.prunes.length > 0;
+		}
+		return false;
 	}
 
 	public String[] getAnonymizeFilters() {

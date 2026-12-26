@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.StringWriter;
 import java.io.Writer;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -139,7 +138,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
         }
 
         public void close() throws IOException {
-            final LogEvent event = logEventMapper.map(message, Collections.emptySet());
+            final LogEvent event = logEventMapper.map(message, sensitiveProtocolHeaders);
             StringWriter w2 = out2;
             if (w2 == null) {
                 w2 = (StringWriter)out;

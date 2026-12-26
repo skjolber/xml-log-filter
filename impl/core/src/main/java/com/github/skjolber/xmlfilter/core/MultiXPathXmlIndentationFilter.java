@@ -19,6 +19,7 @@ package com.github.skjolber.xmlfilter.core;
 
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_ANONYMIZE_MESSAGE_CHARS;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_PRUNE_MESSAGE_CHARS;
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.isWhitespace;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
@@ -28,6 +29,7 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.skipSubtree;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.startsWithXMLDeclaration;
 
 import java.util.Arrays;
+import java.util.BitSet;
 
 import com.github.skjolber.indent.Indent;
 import com.github.skjolber.xmlfilter.filter.MultiCharArrayXPathFilter;
@@ -52,6 +54,7 @@ public class MultiXPathXmlIndentationFilter extends MultiCharArrayXPathFilter {
 		final int[] attributeMatches = new int[attributeFilters.length];
 		
 		boolean anon = false;
+		final BitSet anyAnon = new BitSet(); // levels anonymized by any-path filters
 		
 		final int bufferLength = buffer.length();
 		
@@ -68,6 +71,13 @@ public class MultiXPathXmlIndentationFilter extends MultiCharArrayXPathFilter {
 			while(offset < length) {
 	
 				if(chars[offset] == '<') {
+					if(anon && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
+						// text followed by something else than the end tag, or preceded by child nodes
+						if(!isWhitespace(chars, sourceStart, offset)) {
+							buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
+							sourceStart = offset;
+						}
+					}
 					switch(chars[offset + 1]) {
 						case '/' : {  // end tag
 							level--;
@@ -95,9 +105,9 @@ public class MultiXPathXmlIndentationFilter extends MultiCharArrayXPathFilter {
 							if(level < elementFilterStart.length) {
 								constrainMatches(elementMatches, level);
 								
-								anon = matchAnon(elementMatches, level);
+								anon = matchAnon(elementMatches, level) || anyAnon.get(level);
 							} else {
-								anon = false;
+								anon = anyAnon.get(level);
 							}
 							if(level < attributeFilterStart.length) {
 								constrainAttributeMatches(attributeMatches, level);
@@ -248,6 +258,7 @@ public class MultiXPathXmlIndentationFilter extends MultiCharArrayXPathFilter {
 
 							if(anyElementFilters != null) {
 								FilterType filterType = matchAnyElements(chars, sourceStart + 1, offset);
+								anyAnon.set(level, filterType == FilterType.ANON);
 								if(filterType == FilterType.ANON) {
 									anon = true;
 								} else if(filterType == FilterType.PRUNE) {
@@ -273,9 +284,9 @@ public class MultiXPathXmlIndentationFilter extends MultiCharArrayXPathFilter {
 								if(level < elementFilterStart.length) {
 									constrainMatches(elementMatches, level);
 									
-									anon = matchAnon(elementMatches, level);
+									anon = matchAnon(elementMatches, level) || anyAnon.get(level);
 								} else {
-									anon = false;
+									anon = anyAnon.get(level);
 								}
 								if(level < attributeFilterStart.length) {
 									constrainAttributeMatches(attributeMatches, level);

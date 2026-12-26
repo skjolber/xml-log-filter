@@ -181,8 +181,9 @@ public abstract class AbstractMultiXPathFilter extends AbstractXPathFilter {
 			attributeFilterStart = new int[maxAttributePaths];
 			attributeFilterEnd = new int[maxAttributePaths];
 			
-			for (AbsolutePathFilter absolutePathFilter : elements) {
-				attributeFilterEnd[absolutePathFilter.getLength()]++;
+			// index by element level, i.e. do not count the attribute itself
+			for (AbsolutePathFilter absolutePathFilter : attributes) {
+				attributeFilterEnd[absolutePathFilter.getLength() - 1]++;
 			}
 			
 			for(int i = 1; i < attributeFilterEnd.length; i++) {
