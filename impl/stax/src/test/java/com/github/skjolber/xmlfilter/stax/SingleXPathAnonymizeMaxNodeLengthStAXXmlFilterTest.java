@@ -123,5 +123,14 @@ public class SingleXPathAnonymizeMaxNodeLengthStAXXmlFilterTest extends SingleXP
 		XmlFilter filter = new SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter(true, DEFAULT_XPATH, -1, -1, xmlInputFactory, xmlOutputFactory);
 		assertFalse(filter.process("<xml></xml>".toCharArray(), 0, 100, new StringBuilder()));
 	}
-	
+
+	@Test
+	public void filter_subtree() throws Exception {
+		XmlFilter filter = new SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter(false, "/a/b/c", -1, -1, xmlInputFactory, xmlOutputFactory);
+		String result = filter.process("<a><b><c>SECRET<!-- x -->SECRET<d>SECRET</d> <e><![CDATA[SECRET]]></e>SECRET</c><f>keep</f></b></a>");
+		Assertions.assertNotNull(result);
+		// the end bracket might be escaped
+		Assertions.assertEquals("<a><b><c>[*****]<!-- x -->[*****]<d>[*****]</d> <e><![CDATA[[*****]]]></e>[*****]</c><f>keep</f></b></a>", 
+				result.replace("&#x5d;", "]"));
+	}
 }

@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
 
 @Provider
 @XmlLogFilter
@@ -33,6 +34,8 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 	private static final Logger LOGGER = LoggerFactory.getLogger(XmlLogContainerFilter.class);
 
 	public static final String LOG_PRETTY_PRINTER = XmlLogContainerFilter.class.getName() + ":xmlFilter";
+
+	protected static final String CONTENT_SUPPRESSED = "--- Content suppressed ---";
 
 	private XmlLogFilterAnnotationFactory factory = new XmlLogFilterAnnotationFactory();
 
@@ -57,7 +60,7 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 		int contentSize;
 		if(responseContext.hasEntity()) {
 			if(contentLength != null) {
-				contentSize = Integer.parseInt((String)contentLength);
+				contentSize = parseContentLength(contentLength);
 			} else {
 				contentSize = -1;
 			}
@@ -81,6 +84,10 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 
 		if(responseContext.hasEntity()) {
 			XmlFilter filter = (XmlFilter) requestContext.getProperty(LOG_PRETTY_PRINTER);
+			if(filter == null && resourceInfo != null && resourceInfo.getResourceMethod() != null) {
+				// request without entity
+				filter = getXmlFilter(requestContext);
+			}
 			
 			// pass everything through the stream, seems properties are not propagated the
 			// same way by all framework implementations
@@ -140,13 +147,13 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 
 			if(isXML(requestContext.getMediaType())) {
 				// pretty print XML
-				if(filter.process(chars, 0, chars.length, buffer)) {
+				if(process(filter, chars, buffer)) {
 					// log as normal
 					logger.info(buffer.toString());
 				} else {
 					// something unexpected - log as exception
 					buffer.append(" was unable to format XML\n");
-					buffer.append(chars); // unmodified XML
+					appendUnfiltered(filter, chars, buffer);
 
 					logger.warn(buffer.toString());
 				}
@@ -198,6 +205,46 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 		return result;
 	}
 
+	private static boolean process(XmlFilter filter, char[] chars, StringBuilder buffer) {
+		int length = buffer.length();
+		try {
+			if(filter.process(chars, 0, chars.length, buffer)) {
+				return true;
+			}
+		} catch(RuntimeException e) {
+			// not well-formed
+		}
+		buffer.setLength(length);
+		return false;
+	}
+
+	private static void appendUnfiltered(XmlFilter filter, char[] chars, StringBuilder buffer) {
+		if(AbstractXPathFilter.isSensitive(filter)) {
+			buffer.append(CONTENT_SUPPRESSED);
+		} else {
+			buffer.append(chars); // unmodified XML
+		}
+	}
+
+	/**
+	 * Parse content length, which can be a number or a string.
+	 * 
+	 * @param value header value
+	 * @return content length, or -1 if unknown
+	 */
+
+	private static int parseContentLength(Object value) {
+		try {
+			long length = Long.parseLong(value.toString().trim());
+			if(length >= 0 && length <= Integer.MAX_VALUE - 1024) {
+				return (int)length;
+			}
+		} catch(NumberFormatException e) {
+			// ignore, only used for sizing the buffer
+		}
+		return -1;
+	}
+
 	private XmlFilter getXmlFilter(ContainerRequestContext requestContext) {
 		XmlLogFilter methodAnnotation = resourceInfo.getResourceMethod().getAnnotation(XmlLogFilter.class);
 
@@ -230,13 +277,13 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 			
 			if(isXML(context.getMediaType())) {
 				// pretty print XML
-				if(prettyPrinter.process(content, buffer)) {
+				if(process(prettyPrinter, content.toCharArray(), buffer)) {
 					// log as normal
 					logger.info(buffer.toString());
 				} else {
 					// something unexpected - log as exception
 					buffer.append(" was unable to format XML\n");
-					buffer.append(content); // unmodified XML
+					appendUnfiltered(prettyPrinter, content.toCharArray(), buffer);
 
 					logger.warn(buffer.toString());
 				}

@@ -2,7 +2,7 @@
 	<achild>
 		<achild>[*****]</achild>
 		<achild><![CDATA[[*****]]]></achild>
-		<anotherchild>text</anotherchild>
+		<anotherchild>[*****]</anotherchild>
 		<!-- comment -->
 		<empty></empty>
 		<?target data?>

@@ -46,6 +46,7 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 		final int[] attributeMatches = new int[attributeFilters.length];
 		
 		boolean anon = false;
+		int anonLevel = 0; // level of the outermost anonymized element, 0 if none
 		
 		CharArrayFilter filter = new CharArrayFilter();
 		
@@ -66,6 +67,11 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 					}
 				} while(offset < length);
 				if(offset < length) {
+					if(anon && (type != Type.INCREMENT || chars[offset] != '/')) {
+						// text followed by something else than the end tag, or preceded by child nodes
+						filter.addAnonymizeText(chars, sourceStart, offset - 1);
+						sourceStart = offset - 1;
+					}
 					switch(chars[offset]) {
 						case '/' : {  // end tag
 							level--;
@@ -81,9 +87,10 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 
 							if(level < elementFilterStart.length) {
 								constrainMatches(elementMatches, level);
-								
-								anon = matchAnon(elementMatches, level);
-							} else {
+							}
+							if(level < anonLevel) {
+								// end of anonymized subtree
+								anonLevel = 0;
 								anon = false;
 							}
 							if(level < attributeFilterStart.length) {
@@ -156,7 +163,6 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 							level++;
 
 							boolean prune = false;
-							anon = false;
 
 							// scan to end of local name
 							offset += 1; // skip < and a character
@@ -195,6 +201,11 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 								}
 							}
 
+							if(anon && anonLevel == 0) {
+								// anonymize the whole subtree
+								anonLevel = level;
+							}
+
 							if(level < attributeFilterStart.length) {
 								// match again any higher filter
 								offset = matchAttributeFilter(chars, offset, length, attributeMatches, filter, sourceStart, level);								
@@ -212,9 +223,10 @@ public class MultiXPathXmlFilter extends MultiCharArrayXPathFilter {
 								// constrain matches
 								if(level < elementFilterStart.length) {
 									constrainMatches(elementMatches, level);
-									
-									anon = matchAnon(elementMatches, level);
-								} else {
+								}
+								if(level < anonLevel) {
+									// end of anonymized subtree
+									anonLevel = 0;
 									anon = false;
 								}
 								if(level < attributeFilterStart.length) {

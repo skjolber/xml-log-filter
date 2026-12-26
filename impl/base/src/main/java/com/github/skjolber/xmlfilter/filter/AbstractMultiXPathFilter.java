@@ -181,8 +181,9 @@ public abstract class AbstractMultiXPathFilter extends AbstractXPathFilter {
 			attributeFilterStart = new int[maxAttributePaths];
 			attributeFilterEnd = new int[maxAttributePaths];
 			
-			for (AbsolutePathFilter absolutePathFilter : elements) {
-				attributeFilterEnd[absolutePathFilter.getLength()]++;
+			// index by element level, i.e. do not count the attribute itself
+			for (AbsolutePathFilter absolutePathFilter : attributes) {
+				attributeFilterEnd[absolutePathFilter.getLength() - 1]++;
 			}
 			
 			for(int i = 1; i < attributeFilterEnd.length; i++) {
@@ -210,17 +211,6 @@ public abstract class AbstractMultiXPathFilter extends AbstractXPathFilter {
 
 	protected void constrainAttributeMatches(int[] matches, int level) {
 		constrain(attributeFilterStart, matches, level);
-	}
-	
-	protected boolean matchAnon(int[] matches, int level) {
-		for(int i = elementFilterStart[level]; i < matches.length; i++) {
-			if(matches[i] == elementFilters[i].getLength()) {
-				if(elementFilters[i].getFilterType() == FilterType.ANON) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 	
 	protected static void constrain(int[] filter, int[] matches, int level) {

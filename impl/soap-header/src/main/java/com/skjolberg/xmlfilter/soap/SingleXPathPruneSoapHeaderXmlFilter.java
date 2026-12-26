@@ -179,7 +179,7 @@ public class SingleXPathPruneSoapHeaderXmlFilter extends AbstractSingleXPathSoap
 								
 								filter.add(offset, offset = skipSubtree(chars, offset, length), FILTER_PRUNE);
 								
-								if(filter.getFilterIndex() >= filterMatches) {
+								if(filter.getFilterCount() >= filterMatches) {
 									return filter;
 								}
 							} else {

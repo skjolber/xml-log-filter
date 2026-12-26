@@ -173,6 +173,8 @@ public abstract class MultiCharArrayXPathFilter extends AbstractMultiXPathFilter
 								buffer.append(chars, attributeSourceStart, 2); // =" or ='
 								buffer.append(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE_CHARS);
 								attributeSourceStart = offset;
+								
+								break; // anonymize once, even if multiple filters match
 							}
 						}
 					}

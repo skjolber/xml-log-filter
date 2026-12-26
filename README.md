@@ -119,6 +119,8 @@ or a simple any-level element search
 
 which cannot target attributes.
 
+Anonymizing an element covers all text and CDATA in its subtree, including child elements. Attributes are only anonymized by attribute expressions.
+
 #### Prune
 Supported syntax:
 
@@ -144,6 +146,8 @@ See this [visualization] and the [JMH] module for running detailed benchmarks.
 
 ## Background
 The project is intended as a complimentary tool for use alongside XML frameworks, such as SOAP- or XML-based REST stacks. Its primary use-case is processing to-be logged XML. The project relies on the fact that such frameworks have very good error handling, like schema validation, to apply a simplified view of the XML syntax, basically handling only the happy-case of a well-formed document. The frameworks themselves detect invalid documents and handle them as raw content. 
+
+If a document cannot be filtered, for example because it was truncated by a size limit, the CXF and JAX-RS modules log `--- Content suppressed ---` instead of the raw content whenever anonymize or prune filters are configured.
 
 # See also
 See projects

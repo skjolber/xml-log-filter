@@ -27,6 +27,7 @@ import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.Message;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
 
 public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInterceptor {
 	
@@ -70,14 +71,18 @@ public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInt
     			&& contentType.indexOf("xml") >= 0 
     			&& contentType.toLowerCase().indexOf("multipart/related") < 0) 
     			&& payload.length() > 0) {		
-	        if(event.isTruncated()) {
-	        	// stream filtering?
+	        try {
 	            filtered = xmlFilter.process(payload);
-	        } else {
-	            filtered = xmlFilter.process(payload);
+	        } catch(RuntimeException e) {
+	            filtered = null;
 	        }
 	        if(filtered == null) {
-	        	filtered = payload;
+	        	// not well-formed, for example because the payload was truncated
+	        	if(AbstractXPathFilter.isSensitive(xmlFilter)) {
+	        		filtered = CONTENT_SUPPRESSED;
+	        	} else {
+	        		filtered = payload;
+	        	}
 	        }
         } else {
         	filtered = payload;

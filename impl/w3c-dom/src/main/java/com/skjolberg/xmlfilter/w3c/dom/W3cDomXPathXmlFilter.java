@@ -37,6 +37,9 @@ public class W3cDomXPathXmlFilter implements XmlFilter {
 		documentBuilderFactory.setValidating(false);
 		try {
 			documentBuilderFactory.setFeature( "http://apache.org/xml/features/nonvalidating/load-external-dtd" , false);
+			// do not resolve external entities (XXE)
+			documentBuilderFactory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+			documentBuilderFactory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}

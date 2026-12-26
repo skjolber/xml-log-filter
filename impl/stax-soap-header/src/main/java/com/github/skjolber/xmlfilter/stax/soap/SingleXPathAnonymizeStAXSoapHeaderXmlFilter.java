@@ -71,6 +71,7 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 
 		int filterMatches = 0;
 		boolean anonymize = false;
+		boolean leaf = false; // no child nodes since the last start element
 		int matches = 0;
 		
 		List<TextEvent> anonymizeContent = new ArrayList<>();
@@ -91,36 +92,36 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 		do {
 			// handle filtering
 			if(anonymize) {
-				
-				if(event == XMLStreamConstants.END_ELEMENT) {
-					for(TextEvent textEvent : anonymizeContent) {
-						if(textEvent.type == XMLStreamConstants.CHARACTERS) {
-							writer.writeCharacters(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
-						} else {
-							writer.writeCData(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
-						}
+				for(TextEvent textEvent : anonymizeContent) {
+					if(textEvent.type == XMLStreamConstants.CDATA) {
+						writer.writeCData(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
+					} else if((leaf && event == XMLStreamConstants.END_ELEMENT) || !textEvent.value.trim().isEmpty()) {
+						writer.writeCharacters(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
+					} else {
+						// whitespace between child nodes
+						writer.writeCharacters(textEvent.value);
 					}
+				}
+				anonymizeContent.clear();
+				
+				if(event == XMLStreamConstants.END_ELEMENT && level == elementPaths.length) {
 					filterMatches++;
 					if(this.filterMatches <= filterMatches) {
 						move(reader, writer);
 						
 						return;
 					}
-				} else {
-					for(TextEvent textEvent : anonymizeContent) {
-						if(textEvent.type == XMLStreamConstants.CHARACTERS) {
-							writer.writeCharacters(textEvent.value);
-						} else {
-							writer.writeCData(textEvent.value);
-						}
-					}
 				}
-				anonymizeContent.clear();
+			}
+			if(event == XMLStreamConstants.START_ELEMENT) {
+				leaf = true;
+			} else if(event != XMLStreamConstants.CHARACTERS && event != XMLStreamConstants.CDATA) {
+				leaf = false;
 			}
 			switch (event) {
 			case XMLStreamConstants.START_ELEMENT:
 				
-				if(level == 1 && reader.getLocalName().equals(BODY)) {
+				if(level == 1 && !anonymize && reader.getLocalName().equals(BODY)) {
 					// all headers processed
 					move(reader, writer);
 					
@@ -175,18 +176,18 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 
 				break;
 			case XMLStreamConstants.END_ELEMENT:
-				anonymize = false;
-				
 				level--;
 				if(matches >= level) {
 					matches = level;
 				}
+				// anonymize the whole subtree
+				anonymize = attribute == null && matches == elementPaths.length;
 				writer.writeEndElement();
 				break;
 			case XMLStreamConstants.CHARACTERS: {
 					String s = reader.getText();
 					if (s != null) {
-						if(anonymize && level == matches) {
+						if(anonymize) {
 							anonymizeContent.add(new TextEvent(s, XMLStreamConstants.CHARACTERS));
 						} else {
 							writer.writeCharacters(s);

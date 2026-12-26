@@ -20,6 +20,7 @@ package com.github.skjolber.xmlfilter.core;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_ANONYMIZE_MESSAGE_CHARS;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_PRUNE_MESSAGE_CHARS;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.isIndentationWhitespace;
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.isWhitespace;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
@@ -68,6 +69,13 @@ public class SingleXPathXmlIndentationFilter extends SingleCharArrayXPathFilter 
 			while(offset < length) {
 	
 				if(chars[offset] == '<') {
+					if(filterType == FilterType.ANON && attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
+						// text followed by something else than the end tag, or preceded by child nodes
+						if(!isWhitespace(chars, sourceStart, offset)) {
+							buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
+							sourceStart = offset;
+						}
+					}
 					switch(chars[offset + 1]) {
 						case '/' : {  // end tag
 							if(type != Type.INCREMENT) {
@@ -83,7 +91,7 @@ public class SingleXPathXmlIndentationFilter extends SingleCharArrayXPathFilter 
 							} else {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(filterType == FilterType.ANON && matches >= elementPaths.length && level == elementPaths.length) {
+								if(filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									// hide empty value? no
 									if(sourceStart < offset) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
@@ -140,7 +148,7 @@ public class SingleXPathXmlIndentationFilter extends SingleCharArrayXPathFilter 
 								
 								offset = scanBeyondCDataEnd(chars, offset + 2, length);
 
-								if(filterType == FilterType.ANON && matches >= elementPaths.length && level == elementPaths.length) {
+								if(filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(offset - sourceStart - 3 > 0) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 										
