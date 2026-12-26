@@ -52,57 +52,108 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 
 	@Override
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer) {
-		final int start = offset;
-		final int limit = offset + Math.min(length, maxSize);
+		final int documentStart = offset;
+		final int documentEnd = offset + length;
 
-		int[] names = new int[32]; // start of the names of the open elements
+		// use length as the end index
+		length = offset + Math.min(length, maxSize);
+
+		int sourceStart = offset;
+
 		int level = 0;
+		int[] names = new int[32]; // start of the names of the open elements
 
 		boolean root = false;
 		boolean cdata = false;
 
-		int end; // end of the retained part
-		while(true) {
-			int markup = offset;
-			while(markup < limit && chars[markup] != '<') {
-				markup++;
-			}
-			if(markup == limit) {
-				end = level > 0 ? findTextEnd(chars, offset, limit) : limit;
-				break;
-			}
+		try {
+			while(offset < length) {
 
-			char type = markup + 1 < limit ? chars[markup + 1] : 0;
+				if(chars[offset] == '<') {
+					switch(chars[offset + 1]) {
+						case '/' : {  // end tag
+							offset = scanBeyondStartElement(chars, offset + 2, length);
 
-			offset = scanBeyondMarkup(chars, markup, limit, type, level);
-			if(offset == -1) {
-				if(level > 0 && type == '!' && markup + CDATA_START_LENGTH <= limit && chars[markup + 2] == '[') {
-					// keep first part of CDATA
-					end = findCDATAEnd(chars, markup + CDATA_START_LENGTH, limit);
-					cdata = true;
-				} else {
-					end = markup;
-				}
-				break;
-			}
+							level--;
+							if(level < 0) {
+								return false;
+							}
 
-			if(type == '/') {
-				level--;
-				if(level < 0) {
-					return false;
-				}
-			} else if(type != '!' && type != '?') {
-				if(isEndOfLocalName(type)) {
-					return false;
-				}
-				root = true;
-				if(chars[offset - 2] != '/') {
-					if(level == names.length) {
-						names = Arrays.copyOf(names, 2 * level);
+							// complete end element
+							sourceStart = offset;
+
+							continue;
+						}
+						case '!': {
+							// complete cdata and comments so nodes
+
+							if(chars[offset + 2] == '-') {
+								// look for -->
+								offset = scanBeyondCommentEnd(chars, offset + 6, length);
+							} else if(chars[offset + 2] == '[') {
+								// look for ]]>
+								offset = scanBeyondCDataEnd(chars, offset + 11, length);
+							} else {
+								// assume entity declaration
+								// look for >
+								offset = scanBeyondDTDEnd(chars, offset + 2, length);
+							}
+							sourceStart = offset;
+
+							continue;
+						}
+						case '?' : {
+							// processing instruction
+							offset = scanProcessingInstructionEnd(chars, offset + 3, length);
+
+							// complete processing instruction
+							sourceStart = offset;
+
+							continue;
+						} 
+						default : {
+							// start element
+							int nameStart = offset + 1;
+
+							// scan to end of start element
+							offset = scanBeyondStartTag(chars, nameStart, length);
+
+							if(isEndOfLocalName(chars[nameStart])) {
+								return false;
+							}
+							root = true;
+
+							// see if empty start element
+							if(chars[offset - 2] != '/') {
+								if(level == names.length) {
+									names = Arrays.copyOf(names, 2 * level);
+								}
+								names[level] = nameStart;
+
+								level++;
+							}
+
+							// complete start tag
+							sourceStart = offset;
+
+							continue;
+						}
 					}
-					names[level] = markup + 1;
-					level++;
 				}
+
+				offset++;
+			}
+
+			if(level > 0) {
+				// cut within text
+				offset = findTextEnd(chars, sourceStart, length);
+			}
+		} catch(ArrayIndexOutOfBoundsException e) {
+			// cut within markup, offset is still at the start of it
+			if(level > 0 && offset + CDATA_START_LENGTH <= length && chars[offset + 1] == '!' && chars[offset + 2] == '[') {
+				// keep first part of CDATA
+				offset = findCDATAEnd(chars, offset + CDATA_START_LENGTH, length);
+				cdata = true;
 			}
 		}
 
@@ -110,13 +161,15 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 			return false;
 		}
 
-		buffer.append(chars, start, end - start);
+		buffer.append(chars, documentStart, offset - documentStart);
 		if(cdata) {
 			buffer.append(CDATA_END);
 		}
-		if(level > 0 || end < start + length) {
+		if(level > 0 || offset < documentEnd) {
 			buffer.append(FILTER_MAX_SIZE_MESSAGE_COMMENT);
 		}
+
+		// close open elements
 		while(level > 0) {
 			level--;
 
@@ -127,36 +180,6 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 			buffer.append("</").append(chars, names[level], nameEnd - names[level]).append('>');
 		}
 		return true;
-	}
-
-	/**
-	 * Find the end of a tag, comment, CDATA, processing instruction or document type declaration.
-	 * 
-	 * @return offset one character past the end, or -1 if incomplete
-	 */
-
-	private static int scanBeyondMarkup(char[] chars, int offset, int limit, char type, int level) {
-		try {
-			switch(type) {
-				case '/' : 
-					return scanBeyondStartElement(chars, offset + 2, limit);
-				case '?' : 
-					return scanProcessingInstructionEnd(chars, offset + 3, limit);
-				case '!' : 
-					// skip the start and the first part of the end, so that they cannot overlap
-					if(offset + 2 < limit && chars[offset + 2] == '-') {
-						return scanBeyondCommentEnd(chars, offset + 6, limit);
-					} else if(offset + 2 < limit && chars[offset + 2] == '[') {
-						return scanBeyondCDataEnd(chars, offset + CDATA_START_LENGTH + 2, limit);
-					}
-					return level == 0 ? scanBeyondDTDEnd(chars, offset + 2, limit) : -1;
-				default : 
-					return scanBeyondStartTag(chars, offset + 1, limit);
-			}
-		} catch(ArrayIndexOutOfBoundsException e) {
-			// reached the limit
-			return -1;
-		}
 	}
 
 	private static int scanBeyondStartTag(char[] chars, int offset, int limit) {
@@ -173,7 +196,7 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 				offset++;
 			}
 		}
-		return -1;
+		throw new ArrayIndexOutOfBoundsException("Unable to find end");
 	}
 
 	// AbstractXmlFilter.findMaxTextNodeLength and findMaxCDATANodeLength might exceed the limit, so do not use them here
