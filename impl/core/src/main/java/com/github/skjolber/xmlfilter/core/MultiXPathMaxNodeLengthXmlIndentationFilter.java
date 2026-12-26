@@ -20,7 +20,6 @@ package com.github.skjolber.xmlfilter.core;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_ANONYMIZE_MESSAGE_CHARS;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_PRUNE_MESSAGE_CHARS;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_TRUNCATE_MESSAGE_CHARS;
-import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.isWhitespace;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
@@ -69,15 +68,12 @@ public class MultiXPathMaxNodeLengthXmlIndentationFilter extends MultiCharArrayX
 		Type type = Type.NEITHER;
 		
 		try {
-			while(offset < length - 3) {
+			while(offset < length) {
 	
 				if(chars[offset] == '<') {
-					if(anon && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
-						// text followed by something else than the end tag, or preceded by child nodes
-						if(!isWhitespace(chars, sourceStart, offset)) {
-							buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
-							sourceStart = offset;
-						}
+					if(anon && isMixedContentText(chars, sourceStart, offset, type)) {
+						buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
+						sourceStart = offset;
 					}
 					switch(chars[offset + 1]) {
 						case '/' : {  // end tag

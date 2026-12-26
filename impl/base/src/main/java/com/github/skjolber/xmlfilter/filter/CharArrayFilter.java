@@ -51,21 +51,6 @@ public class CharArrayFilter {
 	public int getFilterCount() {
 		return filterIndex / 3;
 	}
-
-	/**
-	 * Anonymize a section of text within mixed content. Whitespace-only text is left as-is, 
-	 * as it is assumed to be formatting.
-	 * 
-	 * @param chars XML data
-	 * @param start text start offset
-	 * @param end text end offset
-	 */
-
-	public void addAnonymizeText(final char[] chars, int start, int end) {
-		if(!isWhitespace(chars, start, end)) {
-			add(start, end, FILTER_ANON);
-		}
-	}
 	
 	public void filter(final char[] chars, int offset, int length, final StringBuilder buffer) {
 		length += offset;

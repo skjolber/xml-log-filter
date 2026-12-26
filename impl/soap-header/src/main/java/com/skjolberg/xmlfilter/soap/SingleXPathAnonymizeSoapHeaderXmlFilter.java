@@ -69,10 +69,8 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 					}
 				} while(offset < length);
 				if(offset < length) {
-					if(attribute == null && matches >= elementPaths.length && level == elementPaths.length && (type != Type.INCREMENT || chars[offset] != '/')) {
-						// text followed by something else than the end tag, or preceded by child nodes
-						filter.addAnonymizeText(chars, sourceStart, offset - 1);
-						sourceStart = offset - 1;
+					if(attribute == null && matches >= elementPaths.length && level == elementPaths.length && isMixedContentText(chars, sourceStart, offset - 1, type)) {
+						filter.add(sourceStart, offset - 1, FILTER_ANON);
 					}
 					switch(chars[offset]) {
 						case '/' : {  // end tag

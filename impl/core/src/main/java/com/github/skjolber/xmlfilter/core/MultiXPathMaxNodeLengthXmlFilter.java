@@ -76,10 +76,8 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 				} while(offset < length);
 				
 				if(offset < length) {
-					if(anon && (type != Type.INCREMENT || chars[offset] != '/')) {
-						// text followed by something else than the end tag, or preceded by child nodes
-						filter.addAnonymizeText(chars, sourceStart, offset - 1);
-						sourceStart = offset - 1;
+					if(anon && isMixedContentText(chars, sourceStart, offset - 1, type)) {
+						filter.add(sourceStart, offset - 1, FILTER_ANON);
 					}
 					switch(chars[offset]) {
 						case '/' : {  // end tag
