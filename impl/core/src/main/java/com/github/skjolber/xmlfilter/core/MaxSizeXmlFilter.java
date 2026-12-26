@@ -1,5 +1,6 @@
 package com.github.skjolber.xmlfilter.core;
 
+import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.FILTER_MAX_SIZE_MESSAGE_COMMENT;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCDataEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondCommentEnd;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondDTDEnd;
@@ -15,11 +16,11 @@ import com.github.skjolber.xmlfilter.filter.AbstractXmlFilter;
  * Limit the size of an XML document, by cutting it and closing all open elements. The result is well-formed, 
  * so this filter can be used in front of other filters.
  * <br><br>
- * Partial markup and entities at the end are dropped. Documents which already are incomplete, for example 
+ * A comment is added where the document was cut. Partial markup and entities at the end are dropped. Documents which already are incomplete, for example 
  * because only the first part was captured, are completed in the same way. Other documents within the max size 
  * are not modified.
  * <br><br>
- * The max size applies to the retained part of the document. The added end tags come in addition.
+ * The max size applies to the retained part of the document. The added comment and end tags come in addition.
  * 
  */
 
@@ -112,6 +113,9 @@ public class MaxSizeXmlFilter extends AbstractXmlFilter {
 		buffer.append(chars, start, end - start);
 		if(cdata) {
 			buffer.append(CDATA_END);
+		}
+		if(level > 0 || end < start + length) {
+			buffer.append(FILTER_MAX_SIZE_MESSAGE_COMMENT);
 		}
 		while(level > 0) {
 			level--;

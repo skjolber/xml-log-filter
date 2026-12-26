@@ -58,33 +58,33 @@ public class MaxSizeXmlFilterTest {
 		String xml = "<a><b>text</b><c>v</c></a>";
 		assertNull(process(xml, 0));
 		assertNull(process(xml, 2));
-		assertEquals("<a></a>", process(xml, 3));
-		assertEquals("<a></a>", process(xml, 5));
-		assertEquals("<a><b></b></a>", process(xml, 6));
-		assertEquals("<a><b>te</b></a>", process(xml, 8));
-		assertEquals("<a><b>text</b></a>", process(xml, 12));
-		assertEquals("<a><b>text</b></a>", process(xml, 14));
+		assertEquals("<a><!-- [TRUNCATED] --></a>", process(xml, 3));
+		assertEquals("<a><!-- [TRUNCATED] --></a>", process(xml, 5));
+		assertEquals("<a><b><!-- [TRUNCATED] --></b></a>", process(xml, 6));
+		assertEquals("<a><b>te<!-- [TRUNCATED] --></b></a>", process(xml, 8));
+		assertEquals("<a><b>text<!-- [TRUNCATED] --></b></a>", process(xml, 12));
+		assertEquals("<a><b>text</b><!-- [TRUNCATED] --></a>", process(xml, 14));
 		assertEquals(xml, process(xml, xml.length()));
 		assertEquals(xml, process(xml, xml.length() + 1));
 	}
 
 	@Test
 	public void entity() {
-		assertEquals("<a>x</a>", process("<a>x&amp;y</a>", 8));
-		assertEquals("<a>x&amp;</a>", process("<a>x&amp;y</a>", 9));
+		assertEquals("<a>x<!-- [TRUNCATED] --></a>", process("<a>x&amp;y</a>", 8));
+		assertEquals("<a>x&amp;<!-- [TRUNCATED] --></a>", process("<a>x&amp;y</a>", 9));
 	}
 
 	@Test
 	public void partialMarkupIsDropped() {
 		for(String partial : new String[]{"<", "<c", "<c ", "<c k", "<c k=", "<c k='>", "<c k='v'", "<c/", "</", "</a", "<!", "<!-", "<!--", "<!-- >", "<![", "<![CDATA", "<?", "<?x", "<?x >"}) {
-			assertEquals("<a><b>x</b>t</a>", process("<a><b>x</b>t" + partial), partial);
+			assertEquals("<a><b>x</b>t<!-- [TRUNCATED] --></a>", process("<a><b>x</b>t" + partial), partial);
 		}
 	}
 
 	@Test
 	public void cdata() {
 		for(String partial : new String[]{"", "]", "]]"}) {
-			assertEquals("<a><![CDATA[<x>]]></a>", process("<a><![CDATA[<x>" + partial), partial);
+			assertEquals("<a><![CDATA[<x>]]><!-- [TRUNCATED] --></a>", process("<a><![CDATA[<x>" + partial), partial);
 		}
 	}
 
@@ -96,12 +96,12 @@ public class MaxSizeXmlFilterTest {
 				assertWellformed(process(xml, i));
 			}
 		}
-		assertEquals("<a></a>", process("<a><!--> x --><b/></a>", 13));
+		assertEquals("<a><!-- [TRUNCATED] --></a>", process("<a><!--> x --><b/></a>", 13));
 	}
 
 	@Test
 	public void names() {
-		assertEquals("<x:a k='/>'><b\n><c\tk=\"'\"></c></b></x:a>", process("<x:a k='/>'><b\n><c\tk=\"'\">"));
+		assertEquals("<x:a k='/>'><b\n><c\tk=\"'\"><!-- [TRUNCATED] --></c></b></x:a>", process("<x:a k='/>'><b\n><c\tk=\"'\">"));
 	}
 
 	@Test
@@ -127,7 +127,7 @@ public class MaxSizeXmlFilterTest {
 		StringBuilder buffer = new StringBuilder("x");
 		char[] chars = "</z><a><b>text</b></a></z>".toCharArray();
 		assertTrue(new MaxSizeXmlFilter(8).process(chars, 4, 18, buffer));
-		assertEquals("x<a><b>te</b></a>", buffer.toString());
+		assertEquals("x<a><b>te<!-- [TRUNCATED] --></b></a>", buffer.toString());
 
 		buffer.setLength(1);
 		assertTrue(new MaxSizeXmlFilter(-1).process(chars, 4, 18, buffer));
@@ -140,9 +140,26 @@ public class MaxSizeXmlFilterTest {
 	}
 
 	@Test
+	public void cutAfterRoot() {
+		assertEquals("<a/><!-- [TRUNCATED] -->", new MaxSizeXmlFilter(10).process("<a/><!-- comment -->"));
+		assertEquals("<a/><!-- comment -->", new MaxSizeXmlFilter(20).process("<a/><!-- comment -->"));
+	}
+
+	@Test
+	public void messageIsKeptByOtherFilters() {
+		for(boolean indent : new boolean[]{false, true}) {
+			DefaultXmlFilterFactory factory = new DefaultXmlFilterFactory();
+			factory.setIndent(indent);
+			factory.setAnonymizeFilters("/a/b");
+			String result = factory.newXmlFilter().process(process("<a><b>SECRET</b></a>", 9));
+			assertEquals("<a><b>[*****]<!--[TRUNCATED]--></b></a>", result.replaceAll("\\s", ""));
+		}
+	}
+
+	@Test
 	public void deep() {
 		int depth = 1000;
-		assertEquals("<a>".repeat(depth) + "</a>".repeat(depth), process("<a>".repeat(depth)));
+		assertEquals("<a>".repeat(depth) + "<!-- [TRUNCATED] -->" + "</a>".repeat(depth), process("<a>".repeat(depth)));
 	}
 
 	@Test

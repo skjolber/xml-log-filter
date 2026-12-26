@@ -120,11 +120,7 @@ public class LoggingFeatureRegressionTest {
 					feature.setInMemThreshold(memory);
 					
 					assertEquals(expected, k == 0 ? in() : k == 1 ? out() : writer(), k + " " + limit + " " + memory);
-					if(limit > XML.length()) {
-						assertFalse(truncated());
-					} else if(limit < XML.length() && !XML.equals(limited)) {
-						assertTrue(truncated());
-					}
+					assertEquals(limit < XML.length(), truncated());
 				}
 			}
 		}
@@ -134,7 +130,7 @@ public class LoggingFeatureRegressionTest {
 	public void payloadLimitedByMemoryThresholdIsFiltered() throws Exception {
 		feature.setAnonymizeFilters("/a/b");
 		feature.setInMemThreshold(9);
-		assertEquals("<a><b>[*****]</b></a>", in());
+		assertEquals("<a><b>[*****]<!-- [TRUNCATED] --></b></a>", in());
 		assertTrue(truncated());
 	}
 
@@ -150,7 +146,7 @@ public class LoggingFeatureRegressionTest {
 		provider();
 		feature.setAnonymizeFilters("/a/b");
 		feature.setDiscThreshold(20);
-		assertEquals("<a><b>[*****]</b><c>v</c></a>", in());
+		assertEquals("<a><b>[*****]</b><c>v<!-- [TRUNCATED] --></c></a>", in());
 	}
 
 	@Test
@@ -168,7 +164,7 @@ public class LoggingFeatureRegressionTest {
 			String content = contentType.equals("text/xml") ? XML : "a long line of plain text";
 			out.write(content.getBytes(StandardCharsets.UTF_8));
 			out.close();
-			assertEquals(contentType.equals("text/xml") ? "<a><b>[*****]</b><c>v</c></a>" : content.substring(0, 20), payload());
+			assertEquals(contentType.equals("text/xml") ? "<a><b>[*****]</b><c>v<!-- [TRUNCATED] --></c></a>" : content.substring(0, 20), payload());
 			assertTrue(truncated());
 		}
 	}
@@ -201,14 +197,14 @@ public class LoggingFeatureRegressionTest {
 	@Test
 	public void limitedPayloadIsWellformedIfNotSensitive() throws Exception {
 		feature.setDiscThreshold(19);
-		assertEquals("<a><b>SECRET</b><c></c></a>", in());
+		assertEquals("<a><b>SECRET</b><c><!-- [TRUNCATED] --></c></a>", in());
 	}
 
 	@Test
 	public void memoryThresholdAboveDiscThreshold() throws Exception {
 		feature.setDiscThreshold(20);
 		feature.setInMemThreshold(1000);
-		assertEquals(XML, in());
+		assertEquals("<a><b>SECRET</b><c>v<!-- [TRUNCATED] --></c></a>", in());
 		assertTrue(truncated());
 	}
 

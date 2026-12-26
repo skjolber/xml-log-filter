@@ -87,10 +87,10 @@ The document is cut at the max size, and all open elements are closed. So at max
 results in
 
 ```xml
-<parent><child>abcdefgh</child></parent>
+<parent><child>abcdefgh<!-- [TRUNCATED] --></child></parent>
 ```
 
-The end tags which are added come in addition to the max size. Input which already is incomplete is closed in the same way.
+The comment and end tags which are added come in addition to the max size. Input which already is incomplete is closed in the same way.
 
 ### Anonymizing attributes and/or elements
 Configuring

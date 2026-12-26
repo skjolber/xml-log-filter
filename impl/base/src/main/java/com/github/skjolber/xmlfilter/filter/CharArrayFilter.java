@@ -13,6 +13,8 @@ public class CharArrayFilter {
 	public static final String FILTER_ANONYMIZE_MESSAGE = "[*****]";
 	public static final String FILTER_TRUNCATE_MESSAGE = "...[TRUNCATED BY ";
 
+	public static final String FILTER_MAX_SIZE_MESSAGE_COMMENT = "<!-- [TRUNCATED] -->";
+
 	public static final char[] FILTER_PRUNE_MESSAGE_CHARS = FILTER_PRUNE_MESSAGE_COMMENT.toCharArray();
 	public static final char[] FILTER_ANONYMIZE_MESSAGE_CHARS = FILTER_ANONYMIZE_MESSAGE.toCharArray();
 	public static final char[] FILTER_TRUNCATE_MESSAGE_CHARS = FILTER_TRUNCATE_MESSAGE.toCharArray();
