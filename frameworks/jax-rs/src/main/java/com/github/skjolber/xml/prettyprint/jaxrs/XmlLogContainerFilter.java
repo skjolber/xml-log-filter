@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
+import com.github.skjolber.xmlfilter.filter.TruncatedXmlProcessor;
 
 @Provider
 @XmlLogFilter
@@ -141,7 +142,7 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 
 			requestContext.setEntityStream(result);
 
-			char[] chars = new char[buffer.length()];
+			char[] chars = new char[buffer.length() - markBuilderLength];
 			buffer.getChars(markBuilderLength, buffer.length(), chars, 0);
 			buffer.setLength(markBuilderLength);
 
@@ -220,7 +221,9 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 
 	private static void appendUnfiltered(XmlFilter filter, char[] chars, StringBuilder buffer) {
 		if(AbstractXPathFilter.isSensitive(filter)) {
-			buffer.append(CONTENT_SUPPRESSED);
+			// never log the original content, but use what is possible if it was cut off
+			String filtered = TruncatedXmlProcessor.process(filter, new String(chars));
+			buffer.append(filtered != null ? filtered : CONTENT_SUPPRESSED);
 		} else {
 			buffer.append(chars); // unmodified XML
 		}

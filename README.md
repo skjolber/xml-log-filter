@@ -147,7 +147,7 @@ See this [visualization] and the [JMH] module for running detailed benchmarks.
 ## Background
 The project is intended as a complimentary tool for use alongside XML frameworks, such as SOAP- or XML-based REST stacks. Its primary use-case is processing to-be logged XML. The project relies on the fact that such frameworks have very good error handling, like schema validation, to apply a simplified view of the XML syntax, basically handling only the happy-case of a well-formed document. The frameworks themselves detect invalid documents and handle them as raw content. 
 
-If a document cannot be filtered, for example because it was truncated by a size limit, the CXF and JAX-RS modules log `--- Content suppressed ---` instead of the raw content whenever anonymize or prune filters are configured.
+If anonymize or prune filters are configured, the CXF and JAX-RS modules never log content which could not be filtered. Documents which end prematurely, for example because of a size limit, are filtered up to the last complete tag or text. For other invalid documents, `--- Content suppressed ---` is logged instead of the raw content.
 
 # See also
 See projects

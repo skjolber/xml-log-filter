@@ -2,6 +2,7 @@ package com.github.skjolber.xmlfilter.cxf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -54,11 +55,15 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	private String in() throws Exception {
+		return in(XML);
+	}
+
+	private String in(String xml) throws Exception {
 		Message message = message();
-		message.setContent(InputStream.class, new ByteArrayInputStream(XML.getBytes(StandardCharsets.UTF_8)));
+		message.setContent(InputStream.class, new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
 		handle(provider().getInInterceptors(), message);
 		// the application must get the whole message regardless of logging
-		assertEquals(XML, new String(message.getContent(InputStream.class).readAllBytes(), StandardCharsets.UTF_8));
+		assertEquals(xml, new String(message.getContent(InputStream.class).readAllBytes(), StandardCharsets.UTF_8));
 		return payload();
 	}
 
@@ -78,17 +83,31 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	@Test
-	public void truncatedPayloadIsSuppressedIfSensitive() throws Exception {
+	public void truncatedPayloadIsAnonymized() throws Exception {
 		feature.setAnonymizeFilters("/a/b");
 		feature.setDiscThreshold(20);
-		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, in());
+		assertEquals("<a><b>[*****]</b><c>v", in());
+		assertTrue(sender.getEvents().get(0).isTruncated());
 	}
 
 	@Test
-	public void truncatedOutPayloadIsSuppressedIfSensitive() throws Exception {
+	public void truncatedOutPayloadIsPruned() throws Exception {
 		feature.setPruneFilters("/a/b");
 		feature.setDiscThreshold(20);
-		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, out());
+		assertEquals("<a><b><!-- [SUBTREE REMOVED] --></b><c>v", out());
+	}
+
+	@Test
+	public void payloadCutWithinSensitiveValueIsAnonymized() throws Exception {
+		feature.setAnonymizeFilters("/a/b");
+		feature.setDiscThreshold(9);
+		assertEquals("<a><b>[*****]", in());
+	}
+
+	@Test
+	public void malformedPayloadIsSuppressedIfSensitive() throws Exception {
+		feature.setAnonymizeFilters("/a/b");
+		assertEquals(AbstractLoggingInterceptor.CONTENT_SUPPRESSED, in("<a><b>SECRET</b></a></a>"));
 	}
 
 	@Test

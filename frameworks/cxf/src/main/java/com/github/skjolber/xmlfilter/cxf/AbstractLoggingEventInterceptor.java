@@ -28,6 +28,7 @@ import org.apache.cxf.message.Message;
 
 import com.github.skjolber.xmlfilter.XmlFilter;
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
+import com.github.skjolber.xmlfilter.filter.TruncatedXmlProcessor;
 
 public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInterceptor {
 	
@@ -77,9 +78,14 @@ public abstract class AbstractLoggingEventInterceptor extends AbstractLoggingInt
 	            filtered = null;
 	        }
 	        if(filtered == null) {
-	        	// not well-formed, for example because the payload was truncated
 	        	if(AbstractXPathFilter.isSensitive(xmlFilter)) {
-	        		filtered = CONTENT_SUPPRESSED;
+	        		// never log the original content, but use what is possible if it was cut off
+	        		filtered = TruncatedXmlProcessor.process(xmlFilter, payload);
+	        		if(filtered != null) {
+	        			event.setTruncated(true);
+	        		} else {
+	        			filtered = CONTENT_SUPPRESSED;
+	        		}
 	        	} else {
 	        		filtered = payload;
 	        	}
