@@ -214,6 +214,40 @@ public abstract class AbstractXmlFilter implements XmlFilter {
 		return maxTextNodeLength;
 	}
 	
+	/**
+	 * Limit text which is followed by a comment. Whitespace is assumed to be formatting. 
+	 */
+
+	protected static void addMaxTextNodeLength(final char[] chars, int start, int end, int maxTextNodeLength, final CharArrayFilter filter) {
+		if(end - start > maxTextNodeLength && !CharArrayFilter.isWhitespace(chars, start, end)) {
+			int part = findMaxTextNodeLength(chars, start, end, maxTextNodeLength);
+			if(end - start - part > 0) {
+				filter.add(start + part, end, -(end - start - part));
+			}
+		}
+	}
+
+	/**
+	 * Limit text which is followed by a comment. Whitespace is assumed to be formatting.
+	 *  
+	 * @return offset of the first character which has not been appended
+	 */
+
+	protected static int appendMaxTextNodeLength(final char[] chars, int start, int end, int maxTextNodeLength, final StringBuilder buffer) {
+		if(end - start > maxTextNodeLength && !CharArrayFilter.isWhitespace(chars, start, end)) {
+			int part = findMaxTextNodeLength(chars, start, end, maxTextNodeLength);
+			if(end - start - part > 0) {
+				buffer.append(chars, start, part);
+				buffer.append(CharArrayFilter.FILTER_TRUNCATE_MESSAGE_CHARS);
+				buffer.append(end - start - part);
+				buffer.append(']');
+				
+				return end;
+			}
+		}
+		return start;
+	}
+
 	public static int findMaxTextNodeLength(final String chars, int maxTextNodeLength) {
 		char[] c = new char[maxTextNodeLength];
 		chars.getChars(0, maxTextNodeLength, c, 0);

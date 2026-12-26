@@ -143,6 +143,9 @@ public class MultiXPathMaxNodeLengthXmlIndentationFilter extends MultiCharArrayX
 							if(chars[offset + 2] == '-') {
 								// look for -->
 								
+								if(type == Type.INCREMENT) {
+									sourceStart = appendMaxTextNodeLength(chars, sourceStart, offset, maxTextNodeLength, buffer);
+								}
 								if(sourceStart < offset) {
 									buffer.append(chars, sourceStart, offset - sourceStart);
 									sourceStart = offset;

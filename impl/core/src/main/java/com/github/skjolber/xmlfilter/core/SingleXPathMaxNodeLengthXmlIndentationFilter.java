@@ -138,6 +138,9 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 							if(chars[offset + 2] == '-') {
 								// look for -->
 								
+								if(type == Type.INCREMENT) {
+									sourceStart = appendMaxTextNodeLength(chars, sourceStart, offset, maxTextNodeLength, buffer);
+								}
 								if(sourceStart < offset) {
 									buffer.append(chars, sourceStart, offset - sourceStart);
 									sourceStart = offset;
@@ -298,8 +301,8 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 	
 												offset = scanToEndOfAttributeValue(chars, offset, length);
 												
-												if(matchXPath(chars, attributeNameStart, sourceStart, attribute)) {
-													buffer.append(chars, sourceStart, 2); // =" or ='
+												if(matchXPath(chars, attributeNameStart, findEndOfAttributeName(chars, attributeNameStart, sourceStart), attribute)) {
+													buffer.append(chars, sourceStart, scanToStartOfAttributeValue(chars, sourceStart) - sourceStart); // =" or ='
 													buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 													sourceStart = offset;
 												} else if(sourceStart < offset) {

@@ -95,6 +95,9 @@ public class SingleXPathPruneMaxNodeLengthXmlFilter extends SingleCharArrayXPath
 								// look for -->
 								
 								// complete comment
+								if(type == Type.INCREMENT) {
+									addMaxTextNodeLength(chars, sourceStart, offset - 1, maxTextNodeLength, filter);
+								}
 								sourceStart = offset = scanBeyondCommentEnd(chars, offset + 5, length); // + 6
 								
 								type = Type.DECREMENT;

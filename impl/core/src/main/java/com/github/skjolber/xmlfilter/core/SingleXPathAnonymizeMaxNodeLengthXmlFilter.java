@@ -108,6 +108,9 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 							if(chars[offset + 1] == '-') {
 								// look for -->
 								
+								if(type == Type.INCREMENT) {
+									addMaxTextNodeLength(chars, sourceStart, offset - 1, maxTextNodeLength, filter);
+								}
 								offset = scanBeyondCommentEnd(chars, offset + 5, length); // + 6
 								
 								// complete comment

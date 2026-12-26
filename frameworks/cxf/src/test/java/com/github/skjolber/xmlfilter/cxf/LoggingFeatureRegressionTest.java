@@ -6,10 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterWriter;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.io.Writer;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
@@ -72,11 +77,18 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	private String out() throws Exception {
+		return out(XML, Integer.MAX_VALUE);
+	}
+
+	private String out(String xml, int writeSize) throws Exception {
 		Message message = message();
 		message.setContent(OutputStream.class, new ByteArrayOutputStream());
 		handle(provider().getOutInterceptors(), message);
 		OutputStream out = message.getContent(OutputStream.class);
-		out.write(XML.getBytes(StandardCharsets.UTF_8));
+		byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
+		for(int i = 0; i < bytes.length; i += Math.min(writeSize, bytes.length - i)) {
+			out.write(bytes, i, Math.min(writeSize, bytes.length - i));
+		}
 		out.close();
 		return payload();
 	}
@@ -131,6 +143,92 @@ public class LoggingFeatureRegressionTest {
 		feature.setAnonymizeFilters("/a/b");
 		feature.setInMemThreshold(9);
 		assertEquals("<a><b>[*****]<!-- [TRUNCATED] --></b></a>", in());
+		assertTrue(truncated());
+	}
+
+	@Test
+	public void attributesInLimitedPayloadAreAnonymized() throws Exception {
+		for(String attribute : new String[]{"k ='%s'", "k= '%s'", "k = \"%s\"", "k='%s'"}) {
+			String start = "<a><b " + attribute + "/>";
+			String xml = String.format(start, "SECRET") + "<c>more</c></a>";
+			String expected = String.format(start, "[*****]") + "<!-- [TRUNCATED] --></a>";
+			for(int k = 0; k < 2; k++) {
+				sender.getEvents().clear();
+				feature = new LoggingFeature(sender);
+				feature.setAnonymizeFilters("/a/b/@k");
+				feature.setDiscThreshold(String.format(start, "SECRET").length());
+				assertEquals(expected, k == 0 ? in(xml) : out(xml, 1000));
+			}
+		}
+	}
+
+	@Test
+	public void maxTextNodeLengthAppliesToLimitedPayload() throws Exception {
+		feature.setMaxTextNodeLength(2);
+		feature.setDiscThreshold(11);
+		assertEquals("<a>ab...[TRUNCATED BY 6]<!-- [TRUNCATED] --></a>", in("<a>abcdefghijk</a>"));
+	}
+
+	@Test
+	public void limitDoesNotDependOnMemoryThresholdOrWriteSize() throws Exception {
+		String xml = "<a>\u00e9\u00e9XX</a>";
+		String[] expected = {"", "\u00e9", "\u00e9", "\u00e9\u00e9", "\u00e9\u00e9X"}; // partial characters are dropped
+		for(int i = 0; i < expected.length; i++) {
+			for(int memory : new int[]{-1, 1, 4, 100}) {
+				for(int writeSize : new int[]{0, 1, 2, 3, 100}) {
+					sender.getEvents().clear();
+					feature = new LoggingFeature(sender);
+					feature.setDiscThreshold(4 + i);
+					feature.setInMemThreshold(memory);
+					assertEquals("<a>" + expected[i] + "<!-- [TRUNCATED] --></a>", writeSize == 0 ? in(xml) : out(xml, writeSize), i + " " + memory + " " + writeSize);
+					assertTrue(truncated());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void bulkWritesAreLimited() throws Exception {
+		feature.setDiscThreshold(9);
+		char[] chars = ("<a>" + "x".repeat(65536) + "</a>").toCharArray();
+		for(int k = 0; k < 2; k++) {
+			sender.getEvents().clear();
+			StringWriter target = new StringWriter();
+			Message message = message();
+			message.setContent(Writer.class, new FilterWriter(target) {});
+			handle(provider().getOutInterceptors(), message);
+			Writer writer = message.getContent(Writer.class);
+			writer.write("<a>");
+			if(k == 0) {
+				writer.write(new String(chars), 3, chars.length - 3);
+			} else {
+				writer.write(chars, 3, chars.length - 3);
+			}
+			
+			Field field = writer.getClass().getDeclaredField("out2");
+			field.setAccessible(true);
+			assertEquals(9, ((StringWriter)field.get(writer)).getBuffer().length());
+			
+			writer.close();
+			// the application must write the whole message regardless of logging
+			assertEquals(new String(chars), target.toString());
+			assertEquals("<a>xxxxxx<!-- [TRUNCATED] --></a>", payload());
+			assertTrue(truncated());
+		}
+	}
+
+	@Test
+	public void readerIsLimitedByMemoryThreshold() throws Exception {
+		String xml = "<document>hello</document>";
+		feature.setInMemThreshold(5);
+		assertEquals("<docu", in(xml));
+		assertTrue(truncated());
+		
+		sender.getEvents().clear();
+		Message message = message();
+		message.setContent(Reader.class, new StringReader(xml));
+		handle(provider().getInInterceptors(), message);
+		assertEquals("<docu", payload());
 		assertTrue(truncated());
 	}
 

@@ -140,6 +140,41 @@ public class MaxSizeXmlFilterTest {
 	}
 
 	@Test
+	public void documentType() {
+		for(String subset : new String[]{"<?pi > <fake> ?>", "<?pi ' ?>", "<!-- c --><!ELEMENT a ANY>", "<!--> <fake> ' --><!ELEMENT a ANY><?x?>", "<!ENTITY e '<fake>'>"}) {
+			String xml = "<!DOCTYPE a [" + subset + "]><a/>";
+			assertWellformed(xml);
+			assertEquals(xml, process(xml, xml.length()));
+			for(int i = 0; i < xml.length(); i++) {
+				assertNull(process(xml, i), xml.substring(0, i));
+			}
+		}
+	}
+
+	@Test
+	public void maxTextNodeLengthAppliesBeforeMessage() {
+		String[][] filters = {{null, null}, {"/x/y", null}, {null, "/x/y"}, {"/x/y,/x/z", null}};
+		for(boolean indent : new boolean[]{false, true}) {
+			for(String[] filter : filters) {
+				DefaultXmlFilterFactory factory = new DefaultXmlFilterFactory();
+				factory.setIndent(indent);
+				factory.setMaxTextNodeLength(2);
+				if(filter[0] != null) {
+					factory.setAnonymizeFilters(filter[0].split(","));
+				}
+				if(filter[1] != null) {
+					factory.setPruneFilters(filter[1]);
+				}
+				XmlFilter xmlFilter = factory.newXmlFilter();
+				assertEquals("<a>ab...[TRUNCATEDBY6]<!--[TRUNCATED]--></a>", xmlFilter.process(process("<a>abcdefghijk</a>", 11)).replaceAll("\\s", ""), xmlFilter.toString());
+				assertEquals("<a>ab<!--[TRUNCATED]--></a>", xmlFilter.process(process("<a>abcdefghijk</a>", 5)).replaceAll("\\s", ""), xmlFilter.toString());
+				// formatting is not text
+				assertEquals("<a><!--c--><b/></a>", xmlFilter.process("<a>\n     <!-- c -->\n     <b/></a>").replaceAll("\\s", ""), xmlFilter.toString());
+			}
+		}
+	}
+
+	@Test
 	public void cutAfterRoot() {
 		assertEquals("<a/><!-- [TRUNCATED] -->", new MaxSizeXmlFilter(10).process("<a/><!-- comment -->"));
 		assertEquals("<a/><!-- comment -->", new MaxSizeXmlFilter(20).process("<a/><!-- comment -->"));
