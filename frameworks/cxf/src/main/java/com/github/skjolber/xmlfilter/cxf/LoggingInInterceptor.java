@@ -84,7 +84,7 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
             } else {
                 CachedWriter writer = message.getContent(CachedWriter.class);
                 if (writer != null) {
-                    handleWriter(event, writer);
+                    handleWriter(event, message, writer);
                 } else {
                 }
             }
@@ -107,23 +107,25 @@ public class LoggingInInterceptor extends AbstractLoggingEventInterceptor {
         filterPayload(event, payload);
     }
 
-    private void handleWriter(final LogEvent event, CachedWriter writer) throws IOException {
+    private void handleWriter(final LogEvent event, Message message, CachedWriter writer) throws IOException {
         event.setFullContentFile(writer.getTempFile());
         
         int limit = getMaxPayloadSize();
-        if(limit != -1 && writer.size() > limit) {
-            event.setTruncated(true);
-        } else {
-            limit = (int)writer.size();
+        // there is at least one byte per character
+        int maxLength = (int)(limit == -1 ? writer.size() : Math.min(limit, writer.size()));
+
+        StringBuilder buffer = new StringBuilder(maxLength);
+        writer.writeCacheTo(buffer, maxLength);
+        if(buffer.length() > maxLength) {
+            buffer.setLength(maxLength);
         }
 
-        StringBuilder payload = new StringBuilder(limit);
-        writer.writeCacheTo(payload, limit);
-        if(payload.length() > limit) {
-            payload.setLength(limit);
+        String payload = limitPayload(buffer.toString(), (String)message.get(Message.ENCODING), limit);
+        if(writer.size() > payload.length()) {
+            event.setTruncated(true);
         }
         
-        filterPayload(event, payload.toString());
+        filterPayload(event, payload);
     }
 
     public void setXmlFilter(XmlFilter xmlFilter) {

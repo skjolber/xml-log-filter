@@ -95,7 +95,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
     private class LogEventSendingWriter extends FilterWriter {
         StringWriter out2;
         long count;
-        private final int limit;
+        private final int limit; // in characters, there is at least one byte per character
         Message message;
         private LogEventSender sender;
 		private int logThreshold;
@@ -147,6 +147,7 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             }
             
             String payload = w2.getBuffer().substring(0, Math.min(w2.getBuffer().length(), limit));
+            payload = limitPayload(payload, (String)message.get(Message.ENCODING), discThreshold);
             if(count > payload.length()) {
             	event.setTruncated(true);
             }

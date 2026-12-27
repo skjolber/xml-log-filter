@@ -179,6 +179,76 @@ public class LoggingFeatureRegressionTest {
 	}
 
 	@Test
+	public void charactersAreLimitedByEncodedSize() throws Exception {
+		String[][] documents = {
+				{"<a>\u00e9\u20ac\ud83d\ude00X</a>", null}, 
+				{"<a>\u00e9\u20ac\ud83d\ude00X</a>", "UTF-8"}, 
+				{"<a>\u00e9\u20ac\ud83d\ude00X</a>", "UTF-16"}, 
+				{"<a>\u00e9\u00e9X</a>", "ISO-8859-1"}
+		};
+		for(String[] document : documents) {
+			String xml = document[0];
+			byte[] bytes = xml.getBytes(document[1] == null ? "UTF-8" : document[1]);
+			for(int limit = 1; limit <= bytes.length + 1; limit++) {
+				for(boolean memoryOnly : new boolean[]{false, true}) {
+					String expected = null;
+					for(int k = 0; k < (memoryOnly ? 2 : 4); k++) { // the memory threshold is not a limit for outgoing messages
+						sender.getEvents().clear();
+						feature = new LoggingFeature(sender);
+						if(memoryOnly) {
+							feature.setInMemThreshold(limit);
+						} else {
+							feature.setDiscThreshold(limit);
+						}
+						Message message = message();
+						if(document[1] != null) {
+							message.put(Message.ENCODING, document[1]);
+						}
+						if(k == 0) {
+							message.setContent(InputStream.class, new ByteArrayInputStream(bytes));
+							handle(provider().getInInterceptors(), message);
+							expected = payload();
+						} else if(k == 1) {
+							message.setContent(Reader.class, new StringReader(xml));
+							handle(provider().getInInterceptors(), message);
+						} else if(k == 2) {
+							message.setContent(OutputStream.class, new ByteArrayOutputStream());
+							handle(provider().getOutInterceptors(), message);
+							OutputStream out = message.getContent(OutputStream.class);
+							out.write(bytes);
+							out.close();
+						} else {
+							message.setContent(Writer.class, new FilterWriter(new StringWriter()) {});
+							handle(provider().getOutInterceptors(), message);
+							Writer writer = message.getContent(Writer.class);
+							writer.write(xml);
+							writer.close();
+						}
+						String description = document[1] + " " + limit + " " + memoryOnly + " " + k;
+						assertEquals(expected, payload(), description);
+						assertEquals(limit < bytes.length, truncated(), description);
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void unknownEncodingDoesNotFailWriter() throws Exception {
+		feature.setDiscThreshold(8);
+		Message message = message();
+		message.put(Message.ENCODING, "no-such-encoding");
+		StringWriter target = new StringWriter();
+		message.setContent(Writer.class, new FilterWriter(target) {});
+		handle(provider().getOutInterceptors(), message);
+		Writer writer = message.getContent(Writer.class);
+		writer.write("<a>\u00e9</a>");
+		writer.close();
+		assertEquals("<a>\u00e9</a>", target.toString());
+		assertEquals("<a>\u00e9</a", payload());
+	}
+
+	@Test
 	public void bulkWritesAreLimited() throws Exception {
 		feature.setDiscThreshold(9);
 		char[] chars = ("<a>" + "x".repeat(65536) + "</a>").toCharArray();

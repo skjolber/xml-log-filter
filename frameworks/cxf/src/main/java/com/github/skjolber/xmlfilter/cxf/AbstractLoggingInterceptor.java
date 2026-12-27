@@ -25,6 +25,7 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -119,6 +120,41 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
         CharBuffer chars = CharBuffer.allocate((int)Math.ceil(bytes.length * (double)decoder.maxCharsPerByte()));
         decoder.decode(ByteBuffer.wrap(bytes), chars, false);
         return chars.flip().toString();
+    }
+
+    /**
+     * Limit characters by their encoded size, so that the result is the same as for {@linkplain #readPayload(CachedOutputStream, String, int)}. 
+     * 
+     * @param payload characters
+     * @param encoding character encoding, UTF-8 is assumed if null or not supported
+     * @param limit max number of bytes, or -1 if no limit
+     * @return the characters which fit within the limit
+     */
+
+    protected static String limitPayload(String payload, String encoding, int limit) {
+        if(limit == -1) {
+            return payload;
+        }
+        CharsetEncoder encoder = newEncoder(encoding)
+        		.onMalformedInput(CodingErrorAction.REPLACE)
+        		.onUnmappableCharacter(CodingErrorAction.REPLACE);
+
+        long maxSize = (long)Math.ceil(payload.length() * (double)encoder.maxBytesPerChar());
+        CharBuffer chars = CharBuffer.wrap(payload);
+        encoder.encode(chars, ByteBuffer.allocate((int)Math.min(limit, maxSize)), false);
+        return payload.substring(0, chars.position());
+    }
+
+    private static CharsetEncoder newEncoder(String encoding) {
+        // the encoding is only used for the size, so do not fail the message
+        try {
+            if(!StringUtils.isEmpty(encoding)) {
+                return Charset.forName(encoding).newEncoder();
+            }
+        } catch(IllegalArgumentException | UnsupportedOperationException e) {
+            // ignore
+        }
+        return StandardCharsets.UTF_8.newEncoder();
     }
 
     protected boolean shouldLogContent(Message message) {
