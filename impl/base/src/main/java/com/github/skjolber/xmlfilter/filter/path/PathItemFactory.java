@@ -1,7 +1,9 @@
 package com.github.skjolber.xmlfilter.filter.path;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
@@ -10,17 +12,17 @@ public class PathItemFactory {
 
 	public PathItem create(ExpressionNode root) {
 		// index 1 ... n so that easier to use in filters
-		return create(null, root, 1);
+		return create(null, root, 1, new HashMap<>());
 	}
 	
-	protected PathItem create(PathItem parent, ExpressionNode node, int level) {
-		PathItem pathItem = createItem(parent, node, level);
+	protected PathItem create(PathItem parent, ExpressionNode node, int level, Map<List<String>, PathNames> pathNames) {
+		PathItem pathItem = createItem(parent, node, level, pathNames);
 		pathItem.setFilterType(node.getFilterType());
 		pathItem.setAttributes(node.getAttributes());
 		return pathItem;
 	}
 
-	private PathItem createItem(PathItem parent, ExpressionNode node, int level) {
+	private PathItem createItem(PathItem parent, ExpressionNode node, int level, Map<List<String>, PathNames> pathNames) {
 		List<ExpressionNode> children = new ArrayList<>(node.getChildren());
 		if(children.isEmpty() || node.getFilterType() == FilterType.PRUNE) {
 			// everything below pruned elements is skipped
@@ -36,11 +38,11 @@ public class PathItemFactory {
 			
 			if(star != null) {
 				StarPathItem starPathItem = new StarPathItem(level, parent);
-				starPathItem.setNext(create(starPathItem, child, level + 1));
+				starPathItem.setNext(create(starPathItem, child, level + 1, pathNames));
 				return starPathItem;
 			}
 			SinglePathItem singlePathItem = new SinglePathItem(level, child.getPath(), parent);
-			singlePathItem.setNext(create(singlePathItem, child, level + 1));
+			singlePathItem.setNext(create(singlePathItem, child, level + 1, pathNames));
 			return singlePathItem;
 		}
 		
@@ -50,19 +52,21 @@ public class PathItemFactory {
 		for(ExpressionNode child : children) {
 			names.add(child.getPath());
 		}
+		// merged star nodes give many items with the same names, so share the lookup tables
+		PathNames sharedNames = pathNames.computeIfAbsent(names, PathNames::new);
 
 		if(star != null) {
-			StarMultiPathItem starMultiPathItem = new StarMultiPathItem(names, level, parent);
+			StarMultiPathItem starMultiPathItem = new StarMultiPathItem(sharedNames, level, parent);
 			for(int k = 0; k < children.size(); k++) {
-				starMultiPathItem.setNext(create(starMultiPathItem, children.get(k), level + 1), k);
+				starMultiPathItem.setNext(create(starMultiPathItem, children.get(k), level + 1, pathNames), k);
 			}
-			starMultiPathItem.setAny(create(starMultiPathItem, star, level + 1));
+			starMultiPathItem.setAny(create(starMultiPathItem, star, level + 1, pathNames));
 			return starMultiPathItem;
 		}
 		
-		MultiPathItem multiPathItem = new MultiPathItem(names, level, parent);
+		MultiPathItem multiPathItem = new MultiPathItem(sharedNames, level, parent);
 		for(int k = 0; k < children.size(); k++) {
-			multiPathItem.setNext(create(multiPathItem, children.get(k), level + 1), k);
+			multiPathItem.setNext(create(multiPathItem, children.get(k), level + 1, pathNames), k);
 		}
 		return multiPathItem;
 	}

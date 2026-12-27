@@ -15,16 +15,20 @@ public class MultiPathItem extends PathItem {
 	private final int[][] charDispatch;
 
 	public MultiPathItem(List<String> names, int level, PathItem parent) {
-		this(names.toArray(new String[names.size()]), level, parent);
+		this(new PathNames(names), level, parent);
 	}
 	
 	public MultiPathItem(String[] names, int level, PathItem parent) {
+		this(new PathNames(names), level, parent);
+	}
+
+	public MultiPathItem(PathNames names, int level, PathItem parent) {
 		super(level, parent);
 		
-		this.names = names.clone();
-		this.nameChars = toChars(this.names);
-		this.next = new PathItem[names.length];
-		this.charDispatch = buildCharDispatch(nameChars);
+		this.names = names.names;
+		this.nameChars = names.nameChars;
+		this.next = new PathItem[names.size()];
+		this.charDispatch = names.charDispatch;
 	}
 
 	public void setNext(PathItem next, int i) {
