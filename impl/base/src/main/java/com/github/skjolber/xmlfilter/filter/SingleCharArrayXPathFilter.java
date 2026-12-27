@@ -23,16 +23,13 @@ import com.github.skjolber.indent.Indent;
 
 public abstract class SingleCharArrayXPathFilter extends AbstractSingleXPathXmlFilter {
 
+	/** Most of the filters match these directly rather than using a path item, which is slower for a single expression */
 	protected final char[][] paths;
 	protected final char[] attribute;
 	
 	public SingleCharArrayXPathFilter(boolean declaration, Indent indentation, int maxTextNodeLength, int maxCDATANodeLength, String expression, FilterType type) {
 		super(declaration, indentation, maxTextNodeLength, maxCDATANodeLength, expression, type);
 		
-		if(expression.startsWith(AbstractXPathFilter.ANY_PREFIX)) {
-			throw new IllegalArgumentException("Any element expression not supported");
-		}
-
 		char[][] paths = toCharArray(parse(expression));
 		if(paths[paths.length - 1][0] == '@') {
 			//remove @

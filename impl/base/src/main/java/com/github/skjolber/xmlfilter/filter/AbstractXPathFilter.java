@@ -18,11 +18,18 @@
 package com.github.skjolber.xmlfilter.filter;
 
 import java.util.Arrays;
+import java.util.List;
 
 import com.github.skjolber.indent.Indent;
 import com.github.skjolber.xmlfilter.XmlFilter;
+import com.github.skjolber.xmlfilter.filter.path.ExpressionNodeFactory;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
+import com.github.skjolber.xmlfilter.filter.path.PathItemFactory;
 
 public abstract class AbstractXPathFilter extends AbstractXmlFilter {
+
+	private static final ExpressionNodeFactory EXPRESSION_NODE_FACTORY = new ExpressionNodeFactory();
+	private static final PathItemFactory PATH_ITEM_FACTORY = new PathItemFactory();
 
 	protected static final int FILTER_PRUNE = 0;
 	protected static final int FILTER_ANON = 1;
@@ -30,6 +37,24 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 	public static enum FilterType {
 		/** public for testing */
 		ANON, PRUNE;
+		
+		/**
+		 * Resolve two filter types which apply to the same element. Prune takes precedence over anonymize.
+		 *
+		 * @param a filter type, or null
+		 * @param b filter type, or null
+		 * @return the strongest filter type, or null if both are null
+		 */
+
+		public static FilterType strongest(FilterType a, FilterType b) {
+			if(a == null) {
+				return b;
+			}
+			if(b == null) {
+				return a;
+			}
+			return a == PRUNE ? a : b;
+		}
 	}
 	
 	/** 
@@ -98,6 +123,10 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 			elementPath[k] = intern(split[k + 1]);
 		}
 		return elementPath;
+	}
+
+	protected static PathItem createPathItem(List<String> expressions, List<FilterType> types) {
+		return PATH_ITEM_FACTORY.create(EXPRESSION_NODE_FACTORY.toExpressionNode(expressions, types));
 	}
 
 	/**

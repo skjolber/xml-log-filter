@@ -2,6 +2,7 @@ package com.github.skjolber.xmlfilter.stax.soap;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -82,5 +83,13 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilterTest extends BaseStAXSoapHea
 		System.out.println(filter.process(string));
 
 		
+	}
+
+	@Test
+	public void filter_sameNameInOtherElements_notFiltered() throws Exception {
+		// after an empty element, and after an end tag. Only compare until the last match.
+		XmlFilter filter = new SingleXPathPruneStAXSoapHeaderXmlFilter(true, "/Envelope/Header/b/c", 2, xmlInputFactory, xmlOutputFactory);
+		String output = filter.process("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>2</c><d/></b><c>3</c><x><c>3</c></x><b><c>4</c></b></Header><Body>5</Body></Envelope>");
+		assertTrue(output.startsWith("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c><!-- [SUBTREE REMOVED] --></c><d/></b><c>3</c><x><c>3</c></x><b><c><!-- [SUBTREE REMOVED] --></c></b>"), output);
 	}
 }

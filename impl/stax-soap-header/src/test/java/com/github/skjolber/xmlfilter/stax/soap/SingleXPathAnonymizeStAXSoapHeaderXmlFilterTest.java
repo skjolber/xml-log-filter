@@ -2,6 +2,7 @@ package com.github.skjolber.xmlfilter.stax.soap;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -91,5 +92,13 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilterTest extends BaseStAXSoa
 		// the end bracket might be escaped
 		Assertions.assertEquals("<a><b><c>[*****]<!-- x -->[*****]<d>[*****]</d> <e><![CDATA[[*****]]]></e>[*****]</c><f>keep</f></b></a>", 
 				result.replace("&#x5d;", "]"));
+	}
+
+	@Test
+	public void filter_sameNameInOtherElements_notFiltered() throws Exception {
+		// after an empty element, and after an end tag. Only compare until the last match.
+		XmlFilter filter = new SingleXPathAnonymizeStAXSoapHeaderXmlFilter(true, "/Envelope/Header/b/c", 2, xmlInputFactory, xmlOutputFactory);
+		String output = filter.process("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>2</c><d/></b><c>3</c><x><c>3</c></x><b><c>4</c></b></Header><Body>5</Body></Envelope>").replace("&#x5d;", "]");
+		assertTrue(output.startsWith("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>[*****]</c><d/></b><c>3</c><x><c>3</c></x><b><c>[*****]</c></b>"), output);
 	}
 }

@@ -17,16 +17,25 @@
 
 package com.github.skjolber.xmlfilter.filter;
 
+import java.util.Collections;
+
 import com.github.skjolber.indent.Indent;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 public abstract class AbstractSingleXPathXmlFilter extends AbstractXPathFilter {
 
 	protected final FilterType filterType;
+	protected final PathItem pathItem;
 
 	public AbstractSingleXPathXmlFilter(boolean declaration, Indent indentation, int maxTextNodeLength, int maxCDATANodeLength, String expression, FilterType type) {
 		super(declaration, indentation, maxTextNodeLength, maxCDATANodeLength, type == FilterType.ANON ? new String[]{expression} : EMPTY, type == FilterType.PRUNE ? new String[]{expression} : EMPTY);
 		
+		if(expression.startsWith(AbstractXPathFilter.ANY_PREFIX)) {
+			throw new IllegalArgumentException("Any element expression not supported");
+		}
+
 		this.filterType = type;
+		this.pathItem = createPathItem(Collections.singletonList(expression), Collections.singletonList(type));
 	}
 
 }

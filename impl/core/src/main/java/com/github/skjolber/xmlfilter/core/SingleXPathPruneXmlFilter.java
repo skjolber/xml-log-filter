@@ -25,6 +25,7 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.skipSubtree;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
 import com.github.skjolber.xmlfilter.filter.SingleCharArrayXPathFilter;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 /**
  * 
@@ -45,9 +46,8 @@ public class SingleXPathPruneXmlFilter extends SingleCharArrayXPathFilter {
 		 * Note: This filter has the advantage of not keeping track of the current source start
 		 * 
 		 */
-		int matches = 0;
-		
-		final char[][] elementPaths = this.paths;
+		PathItem pathItem = this.pathItem;
+		int pathLevel = pathItem.getLevel();
 		
 		length += offset;
 		
@@ -67,8 +67,9 @@ public class SingleXPathPruneXmlFilter extends SingleCharArrayXPathFilter {
 					switch(chars[offset]) {
 						case '/' : {  // end tag
 							level--;
-							if(matches >= level) {
-								matches = level;
+							if(pathLevel > level + 1) {
+								pathItem = pathItem.constrain(level + 1);
+								pathLevel = pathItem.getLevel();
 							}
 		
 							offset = scanBeyondStartElement(chars, offset + 2, length); // + 3
@@ -112,7 +113,7 @@ public class SingleXPathPruneXmlFilter extends SingleCharArrayXPathFilter {
 						} 
 						default : {
 							match:
-							if(matches == level && level < elementPaths.length) {
+							if(pathLevel == level + 1 && !pathItem.isEnd()) {
 								int sourceStart = offset;
 
 								// scan to end of local name
@@ -127,9 +128,10 @@ public class SingleXPathPruneXmlFilter extends SingleCharArrayXPathFilter {
 									offset++;
 								}
 								
-								if(matchXPath(chars, sourceStart, offset, elementPaths[matches])) {
-									matches++;
-								} else {
+								pathItem = pathItem.matchPath(level + 1, chars, sourceStart, offset);
+								pathLevel = pathItem.getLevel();
+								if(pathLevel == level + 1) {
+									// no match
 									break match;
 								}
 							
@@ -141,12 +143,13 @@ public class SingleXPathPruneXmlFilter extends SingleCharArrayXPathFilter {
 							if(chars[offset - 2] == '/') {
 								// empty element
 				
-								if(matches >= level) {
-									matches = level;
+								if(pathLevel > level + 1) {
+									pathItem = pathItem.constrain(level + 1);
+									pathLevel = pathItem.getLevel();
 								}
 								
 								// do not increment level
-							} else if(matches >= elementPaths.length) {
+							} else if(pathItem.hasType()) {
 								// complete start tag
 								
 								level++;

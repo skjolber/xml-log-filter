@@ -54,6 +54,16 @@ java -Ddirectory=./src/test/resources/soap -jar target/benchmarks.jar IndentBenc
 # FilterBenchmark
 Combines an XPath expression with max node length of 127.
 
+# OverlappingPathFilterBenchmark
+Filters with path expressions which have wildcards at different depths, like `/r/*/x/@id` and `/r/*/*/x/@id`, on varied (generated) documents. The `cold` benchmark flushes the CPU caches before each document, since filtering is only a small part of the work in a service. The `directory` parameter is not used.
+
+```
+java -jar target/benchmarks.jar OverlappingPathFilterBenchmark
+```
+
+# OverlappingPathBenchmark
+Matching of the same kind of expressions without a filter, comparing limits for the number of nodes created when merging wildcards.
+
 # SoapHeaderBenchmark
 The SOAP header use-case requires the first part of the XML document to be filtered, whereas the bulk is to be skipped (kept as-is). A few reference implementations
  

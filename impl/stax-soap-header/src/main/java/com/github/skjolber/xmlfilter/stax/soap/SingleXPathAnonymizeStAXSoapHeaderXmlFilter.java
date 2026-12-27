@@ -14,6 +14,7 @@ import org.codehaus.stax2.XMLStreamReader2;
 import org.codehaus.stax2.XMLStreamWriter2;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
 import com.github.skjolber.xmlfilter.stax.StringBuilderWriter;
 
 public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleXPathStAXSoapHeaderXmlFilter {
@@ -72,12 +73,9 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 		int filterMatches = 0;
 		boolean anonymize = false;
 		boolean leaf = false; // no child nodes since the last start element
-		int matches = 0;
+		PathItem pathItem = this.pathItem;
 		
 		List<TextEvent> anonymizeContent = new ArrayList<>();
-		
-		final String[] elementPaths = this.pathStrings;
-		final String attribute = this.attributeString;
 		
 		int level = 0;
 
@@ -104,7 +102,7 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				}
 				anonymizeContent.clear();
 				
-				if(event == XMLStreamConstants.END_ELEMENT && level == elementPaths.length) {
+				if(event == XMLStreamConstants.END_ELEMENT && pathItem.getLevel() == level + 1) {
 					filterMatches++;
 					if(this.filterMatches <= filterMatches) {
 						writer.writeEndElement();
@@ -134,21 +132,17 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				writeStartElement(reader, writer);
 				
 				boolean filterAttribute = false;
-				if(matches == level && level < elementPaths.length) {
+				if(pathItem.getLevel() == level + 1 && !pathItem.isEnd()) {
 					// first match element, then attribute
 					// match element
 					
-					if(matchXPath(reader.getLocalName(), elementPaths[matches])) {
-						matches++;
-						
-						// if element matches, match attribute
-						if(matches == elementPaths.length) {
-							if(attribute != null) {
-								filterAttribute = true;
-							} else {
-								// anonymize character or cdata content
-								anonymize = true;
-							}
+					pathItem = pathItem.matchPath(level + 1, reader.getLocalName());
+					if(pathItem.isEnd()) {
+						if(pathItem.hasAttributes()) {
+							filterAttribute = true;
+						} else {
+							// anonymize character or cdata content
+							anonymize = true;
 						}
 					}
 				}
@@ -156,7 +150,7 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				if(filterAttribute) {
 					// find start of first attribute
 					for(int i = 0; i < reader.getAttributeCount(); i++) {
-						if(matchXPath(reader.getAttributeLocalName(i), attribute)) {
+						if(pathItem.matchAttribute(reader.getAttributeLocalName(i))) {
 							writeAttribute(reader, writer, i, CharArrayFilter.FILTER_ANONYMIZE_MESSAGE);
 							
 							filterMatches++;
@@ -180,11 +174,9 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				break;
 			case XMLStreamConstants.END_ELEMENT:
 				level--;
-				if(matches >= level) {
-					matches = level;
-				}
+				pathItem = pathItem.constrain(level + 1);
 				// anonymize the whole subtree
-				anonymize = attribute == null && matches == elementPaths.length;
+				anonymize = pathItem.hasType();
 				writer.writeEndElement();
 				break;
 			case XMLStreamConstants.CHARACTERS: {

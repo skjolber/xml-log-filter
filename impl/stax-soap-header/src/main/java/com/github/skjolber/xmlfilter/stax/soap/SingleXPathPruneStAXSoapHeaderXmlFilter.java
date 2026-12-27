@@ -12,6 +12,7 @@ import org.codehaus.stax2.XMLStreamReader2;
 import org.codehaus.stax2.XMLStreamWriter2;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
 import com.github.skjolber.xmlfilter.stax.StringBuilderWriter;
 
 public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPathStAXSoapHeaderXmlFilter {
@@ -57,9 +58,7 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPath
 		// number of elements read in
 
 		int filterMatches = 0;
-		int matches = 0;
-		
-		final String[] elementPaths = this.pathStrings;
+		PathItem pathItem = this.pathItem;
 		
 		int level = 0;
 
@@ -89,34 +88,30 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPath
 
 				writeAttributes(reader, writer);
 
-				if(matches == level && level < elementPaths.length) {
+				if(pathItem.getLevel() == level + 1 && !pathItem.isEnd()) {
 					// first match element, then attribute
 					// match element
 					
-					if(matchXPath(reader.getLocalName(), elementPaths[matches])) {
-						matches++;
-						
-						// if element matches, match attribute
-						if(matches == elementPaths.length) {
-							skip(reader);
+					pathItem = pathItem.matchPath(level + 1, reader.getLocalName());
+					if(pathItem.isEnd()) {
+						skip(reader);
 
-							writer.writeComment(CharArrayFilter.FILTER_PRUNE_MESSAGE);
+						writer.writeComment(CharArrayFilter.FILTER_PRUNE_MESSAGE);
 
-							filterMatches++;
-							if(this.filterMatches <= filterMatches) {
-								writer.writeEndElement();
-								move(reader, writer);
-								
-								return;
-							}
-							
-							// don't increment level
-							matches = level;
-							
+						filterMatches++;
+						if(this.filterMatches <= filterMatches) {
 							writer.writeEndElement();
+							move(reader, writer);
 							
-							break;
+							return;
 						}
+						
+						// don't increment level
+						pathItem = pathItem.constrain(level + 1);
+						
+						writer.writeEndElement();
+						
+						break;
 					}
 				}
 
@@ -125,9 +120,7 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPath
 				break;
 			case XMLStreamConstants.END_ELEMENT:
 				level--;
-				if(matches >= level) {
-					matches = level;
-				}
+				pathItem = pathItem.constrain(level + 1);
 				writer.writeEndElement();
 				break;
 			case XMLStreamConstants.CHARACTERS: {

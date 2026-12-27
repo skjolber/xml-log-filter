@@ -1,6 +1,7 @@
 package com.github.skjolber.xmlfilter.stax;
 
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -132,5 +133,12 @@ public class SingleXPathAnonymizeMaxNodeLengthStAXXmlFilterTest extends SingleXP
 		// the end bracket might be escaped
 		Assertions.assertEquals("<a><b><c>[*****]<!-- x -->[*****]<d>[*****]</d> <e><![CDATA[[*****]]]></e>[*****]</c><f>keep</f></b></a>", 
 				result.replace("&#x5d;", "]"));
+	}
+
+	@Test
+	public void filter_sameNameInOtherElements_notFiltered() throws Exception {
+		// after an empty element, and after an end tag
+		XmlFilter filter = new SingleXPathAnonymizeMaxNodeLengthStAXXmlFilter(true, "/a/b/c", -1, -1, xmlInputFactory, xmlOutputFactory);
+		assertEquals("<a><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>[*****]</c><d/></b><c>3</c><x><c>3</c></x><b><c>[*****]</c></b></a>", filter.process("<a><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>2</c><d/></b><c>3</c><x><c>3</c></x><b><c>4</c></b></a>").replace("&#x5d;", "]"));
 	}
 }
