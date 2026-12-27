@@ -36,15 +36,23 @@ public class AbstractSingleXPathStAXXmlFilter extends SingleXPathFilter {
 
 	}
 
+	/**
+	 * Copy everything after the current event.
+	 */
+
 	protected void move(XMLStreamReader2 reader, XMLStreamWriter2 writer) throws XMLStreamException {
 		do {
 			int event = reader.next();
 			switch (event) {
 			case XMLStreamConstants.START_ELEMENT:
 				writeStartElement(reader, writer);
+				writeAttributes(reader, writer);
 				break;
 			case XMLStreamConstants.END_ELEMENT:
-				writer.writeFullEndElement();
+				writer.writeEndElement();
+				break;
+			case XMLStreamConstants.PROCESSING_INSTRUCTION:
+				writer.writeProcessingInstruction(reader.getPITarget(), reader.getPIData());
 				break;
 			case XMLStreamConstants.CHARACTERS:
 				String s = reader.getText();
