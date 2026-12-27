@@ -347,8 +347,9 @@ public abstract class AbstractXmlFilterFactory implements XmlFilterFactory {
 			} else {
 				throw new IllegalArgumentException("Cannot set max XPath matches, unexpected value type");
 			}
+		} else {
+			throw new IllegalArgumentException("Unknown property " + name);
 		}
-		throw new IllegalArgumentException("Unknown property " + name);
 	}
 
 	@Override
