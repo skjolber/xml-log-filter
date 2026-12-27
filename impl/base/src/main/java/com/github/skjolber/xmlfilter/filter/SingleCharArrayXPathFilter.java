@@ -82,8 +82,8 @@ public abstract class SingleCharArrayXPathFilter extends AbstractSingleXPathXmlF
 
 					} while(chars[offset] != '='); // && !isIndentationWhitespace(chars[offset]));
 					
-					if(matchXPath(chars, sourceStart, offset, attribute)) {
-						filter.add(offset + 2, offset = scanToEndOfAttributeValue(chars, offset, length), FILTER_ANON);
+					if(matchXPath(chars, sourceStart, findEndOfAttributeName(chars, sourceStart, offset), attribute)) {
+						filter.add(scanToStartOfAttributeValue(chars, offset), offset = scanToEndOfAttributeValue(chars, offset, length), FILTER_ANON);
 					} else {
 						offset = scanToEndOfAttributeValue(chars, offset, length);
 					}

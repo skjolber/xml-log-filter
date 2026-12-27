@@ -141,7 +141,7 @@ public class XmlLogContainerFilter implements ContainerRequestFilter, ContainerR
 
 			requestContext.setEntityStream(result);
 
-			char[] chars = new char[buffer.length()];
+			char[] chars = new char[buffer.length() - markBuilderLength];
 			buffer.getChars(markBuilderLength, buffer.length(), chars, 0);
 			buffer.setLength(markBuilderLength);
 

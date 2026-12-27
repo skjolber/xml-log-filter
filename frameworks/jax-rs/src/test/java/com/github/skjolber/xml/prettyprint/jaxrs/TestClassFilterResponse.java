@@ -68,6 +68,13 @@ public class TestClassFilterResponse {
 	}
 
 	@Test
+	public void requestIsLoggedWithoutPadding() {
+		assertEquals(200, WebClient.create("http://localhost:" + port + "/services/logger2").path("post").type("application/xml").accept("application/xml").post("<a><address>SECRET</address></a>").getStatus());
+		assertTrue(log().contains("<a><address>[*****]</address></a>"), log());
+		assertEquals(-1, log().indexOf('\0'));
+	}
+
+	@Test
 	public void numericContentLength() {
 		assertEquals(200, get("contentLength"));
 	}

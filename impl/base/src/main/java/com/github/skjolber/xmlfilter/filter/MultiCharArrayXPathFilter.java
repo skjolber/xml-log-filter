@@ -167,10 +167,11 @@ public abstract class MultiCharArrayXPathFilter extends AbstractMultiXPathFilter
 					offset = scanToEndOfAttributeValue(chars, offset, length);
 
 					// check attribute name, length
+					int attributeNameEnd = findEndOfAttributeName(chars, attributeNameStart, attributeSourceStart);
 					for(int i = attributeFilterStart[level]; i < attributeFilterEnd[level]; i++) {
 						if(attributeMatches[i] == level) {
-							if(matchXPath(chars, attributeNameStart, attributeSourceStart, attributeFilters[i].paths[level])) {
-								buffer.append(chars, attributeSourceStart, 2); // =" or ='
+							if(matchXPath(chars, attributeNameStart, attributeNameEnd, attributeFilters[i].paths[level])) {
+								buffer.append(chars, attributeSourceStart, scanToStartOfAttributeValue(chars, attributeSourceStart) - attributeSourceStart); // =" or ='
 								buffer.append(CharArrayFilter.FILTER_ANONYMIZE_MESSAGE_CHARS);
 								attributeSourceStart = offset;
 								
@@ -264,8 +265,8 @@ public abstract class MultiCharArrayXPathFilter extends AbstractMultiXPathFilter
 
 					} while(chars[offset] != '='); // && !isIndentationWhitespace(chars[offset]));
 
-					if(matchAttributeName(chars, attributeNameStart, offset, level, attributeMatches)) {
-						filter.add(offset + 2, offset = scanToEndOfAttributeValue(chars, offset, length), FILTER_ANON);
+					if(matchAttributeName(chars, attributeNameStart, findEndOfAttributeName(chars, attributeNameStart, offset), level, attributeMatches)) {
+						filter.add(scanToStartOfAttributeValue(chars, offset), offset = scanToEndOfAttributeValue(chars, offset, length), FILTER_ANON);
 					} else {
 						offset = scanToEndOfAttributeValue(chars, offset, length);
 					}

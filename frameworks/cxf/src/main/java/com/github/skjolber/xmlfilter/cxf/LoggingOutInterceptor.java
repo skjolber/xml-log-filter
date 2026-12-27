@@ -27,7 +27,6 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.apache.cxf.common.injection.NoJSR250Annotations;
-import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.ext.logging.event.LogEvent;
 import org.apache.cxf.ext.logging.event.LogEventSender;
 import org.apache.cxf.ext.logging.slf4j.Slf4jEventSender;
@@ -95,7 +94,8 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
     private class LogEventSendingWriter extends FilterWriter {
         StringWriter out2;
-        int count;
+        long count;
+        private final int limit; // in characters, there is at least one byte per character
         Message message;
         private LogEventSender sender;
 		private int logThreshold;
@@ -111,11 +111,13 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
             }
             this.logThreshold = logThreshold;
             this.discThreshold = discThreshold;
-            this.memThreshold = memThreshold;        }
+            this.memThreshold = memThreshold;
+            this.limit = discThreshold == -1 ? Integer.MAX_VALUE : discThreshold;
+        }
 
         public void write(int c) throws IOException {
             super.write(c);
-            if (out2 != null && count < discThreshold) {
+            if (out2 != null && count < limit) {
                 out2.write(c);
             }
             count++;
@@ -123,16 +125,16 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         public void write(char[] cbuf, int off, int len) throws IOException {
             super.write(cbuf, off, len);
-            if (out2 != null && count < discThreshold) {
-                out2.write(cbuf, off, len);
+            if (out2 != null && count < limit) {
+                out2.write(cbuf, off, (int)Math.min(len, limit - count));
             }
             count += len;
         }
 
         public void write(String str, int off, int len) throws IOException {
             super.write(str, off, len);
-            if (out2 != null && count < discThreshold) {
-                out2.write(str, off, len);
+            if (out2 != null && count < limit) {
+                out2.write(str, off, (int)Math.min(len, limit - count));
             }
             count += len;
         }
@@ -144,7 +146,8 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
                 w2 = (StringWriter)out;
             }
             
-            String payload = w2.toString();
+            String payload = w2.getBuffer().substring(0, Math.min(w2.getBuffer().length(), limit));
+            payload = limitPayload(payload, (String)message.get(Message.ENCODING), discThreshold);
             if(count > payload.length()) {
             	event.setTruncated(true);
             }
@@ -201,20 +204,13 @@ public class LoggingOutInterceptor extends AbstractLoggingEventInterceptor {
 
         private void copyPayload(CachedOutputStream cos, final LogEvent event) {
             try {
-                StringBuilder payload = new StringBuilder((int)cos.size());
+                String payload = readPayload(cos, (String)message.get(Message.ENCODING), discThreshold);
                 
-                String encoding = (String)message.get(Message.ENCODING);
-                if (StringUtils.isEmpty(encoding)) {
-                    cos.writeCacheTo(payload, discThreshold);
-                } else {
-                    cos.writeCacheTo(payload, encoding, discThreshold);
-                }
-                
-                if(discThreshold < cos.size()) {
+                if(discThreshold != -1 && discThreshold < cos.size()) {
                 	event.setTruncated(true);
                 }
                 
-                filterPayload(event, payload.toString());
+                filterPayload(event, payload);
             } catch (Exception ex) {
                 // ignore
             }

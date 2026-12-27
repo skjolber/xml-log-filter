@@ -170,18 +170,48 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 		}
 	}
 	
+	/**
+	 * Find the end of an attribute name, which might be followed by whitespace.
+	 * 
+	 * @param chars XML characters
+	 * @param start start of attribute name
+	 * @param end offset of the equals sign
+	 * @return offset one past the attribute name
+	 */
+
+	protected static int findEndOfAttributeName(final char[] chars, int start, int end) {
+		while(end > start && CharArrayFilter.isIndentationWhitespace(chars[end - 1])) {
+			end--;
+		}
+		return end;
+	}
+
+	/**
+	 * Scan to the start of an attribute value, which might be preceded by whitespace.
+	 * 
+	 * @param chars XML characters
+	 * @param offset offset of the equals sign
+	 * @return offset one past the opening quote
+	 */
+
+	protected static int scanToStartOfAttributeValue(final char[] chars, int offset) {
+		do {
+			offset++;
+		} while(CharArrayFilter.isIndentationWhitespace(chars[offset]));
+		
+		if(chars[offset] != '"' && chars[offset] != '\'') {
+			throw new IllegalArgumentException("Expected attribute value");
+		}
+		return offset + 1;
+	}
+
 	public static int scanToEndOfAttributeValue(final char[] chars, int offset, int offsetBounds) {
 		// scan to end of attribute value
-		if(chars[offset + 1] == '"') {
-			offset += 2; // skip =" or ='
-			while(chars[offset] != '"') {
-				offset++;
-			}
-		} else {
-			offset += 2; // skip =" or ='
-			while(chars[offset] != '\'') {
-				offset++;
-			}
+		offset = scanToStartOfAttributeValue(chars, offset);
+		
+		final char quote = chars[offset - 1];
+		while(chars[offset] != quote) {
+			offset++;
 		}
 		
 		// bounds check is really not necessary as long as all recursive calls rip chars into own array first
