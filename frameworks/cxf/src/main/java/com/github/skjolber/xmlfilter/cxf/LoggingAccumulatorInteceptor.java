@@ -18,6 +18,7 @@
  */
 package com.github.skjolber.xmlfilter.cxf;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -40,6 +41,9 @@ import org.apache.cxf.phase.Phase;
 
 public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
 	
+    /** Set on messages which were only partly captured */
+    protected static final String TRUNCATED = LoggingAccumulatorInteceptor.class.getName() + ".TRUNCATED";
+
     protected boolean logBinary;
     protected boolean logMultipart = true;
     
@@ -99,6 +103,14 @@ public class LoggingAccumulatorInteceptor extends AbstractLoggingInterceptor {
         int limit = discThreshold > 0 ? discThreshold : Math.max(inMemThreshold, discThreshold);
         copy(bis, bos, limit == -1 ? Integer.MAX_VALUE : limit);
         bos.flush();
+        if(limit != -1 && bos.size() >= limit) {
+            // see if there is more content
+            int next = bis.read();
+            if(next != -1) {
+                message.put(TRUNCATED, Boolean.TRUE);
+                bis = new SequenceInputStream(new ByteArrayInputStream(new byte[]{(byte)next}), bis);
+            }
+        }
         bis = new SequenceInputStream(bos.getInputStream(), bis);
 
         // restore the delegating input stream or the input stream

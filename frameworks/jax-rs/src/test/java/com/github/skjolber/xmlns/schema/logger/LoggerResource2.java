@@ -36,7 +36,15 @@ public class LoggerResource2 {
     @Path("malformed")
     @GET
     public String malformed() {
-        return "<a><address>SECRET</address>";
+        return "<a><address>SECRET</address></a></a>";
+    }
+
+	@Produces("application/xml")
+	@Consumes("application/xml")
+    @Path("post")
+    @POST
+    public String post(String xml) {
+        return "<a/>";
     }
 
 	@Produces("application/xml")

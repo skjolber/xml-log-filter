@@ -119,6 +119,8 @@ public class LoggingFeature extends AbstractFeature {
     }
 
     public void setInMemThreshold(int inMemThreshold) {
+    	this.memThreshold = inMemThreshold;
+    	
     	if(in != null) {
 	        in.setInMemThreshold(inMemThreshold);
 	        out.setInMemThreshold(inMemThreshold);

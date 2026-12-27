@@ -18,10 +18,21 @@
  */
 package com.github.skjolber.xmlfilter.cxf;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.cxf.common.util.StringUtils;
 import org.apache.cxf.ext.logging.event.LogEvent;
+import org.apache.cxf.io.CachedOutputStream;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.AbstractPhaseInterceptor;
 
@@ -73,6 +84,41 @@ public abstract class AbstractLoggingInterceptor extends AbstractPhaseIntercepto
 
     public int getInMemThreshold() {
         return memThreshold;
+    }
+
+    /**
+     * Read the first part of the cached content. The limit is applied before decoding, 
+     * so the result does not depend on whether the content is held in memory or on disc. 
+     * 
+     * @param cos cached content
+     * @param encoding character encoding, or null for UTF-8
+     * @param limit max number of bytes, or -1 if no limit
+     * @return decoded content, without any partial character at the limit
+     * @throws IOException if content cannot be read
+     */
+
+    protected static String readPayload(CachedOutputStream cos, String encoding, int limit) throws IOException {
+        Charset charset;
+        try {
+            charset = StringUtils.isEmpty(encoding) ? StandardCharsets.UTF_8 : Charset.forName(encoding);
+        } catch(IllegalArgumentException e) {
+            throw new UnsupportedEncodingException(encoding);
+        }
+
+        byte[] bytes;
+        try (InputStream in = cos.getInputStream()) {
+            bytes = in.readNBytes(limit == -1 ? Integer.MAX_VALUE : limit);
+        }
+        if(limit == -1 || bytes.length < limit) {
+            return new String(bytes, charset);
+        }
+
+        CharsetDecoder decoder = charset.newDecoder()
+        		.onMalformedInput(CodingErrorAction.REPLACE)
+        		.onUnmappableCharacter(CodingErrorAction.REPLACE);
+        CharBuffer chars = CharBuffer.allocate((int)Math.ceil(bytes.length * (double)decoder.maxCharsPerByte()));
+        decoder.decode(ByteBuffer.wrap(bytes), chars, false);
+        return chars.flip().toString();
     }
 
     protected boolean shouldLogContent(Message message) {

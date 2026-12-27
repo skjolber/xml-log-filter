@@ -136,10 +136,16 @@ public class CharArrayFilter {
 				if(chars[offset + 1] == '!') {
 					if(chars[offset + 2] == '-') {
 						// comment
-						offset = scanBeyondCommentEnd(chars, offset + 2, limit);
+						offset = scanBeyondCommentEnd(chars, offset + 6, limit);
+						
+						continue;
 					} else {
 						level++;
 					}
+				} else if(chars[offset + 1] == '?') {
+					offset = scanProcessingInstructionEnd(chars, offset + 3, limit);
+					
+					continue;
 				}
 			} else if(chars[offset] == '>') {
 				level--;

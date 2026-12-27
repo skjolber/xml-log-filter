@@ -112,6 +112,41 @@ public class AnonymizeRegressionTest {
 	}
 
 	@Test
+	public void whitespaceAroundEquals() {
+		String[][] expressions = {{"/a/b/@k"}, {"/a/b/@k", "/x/y"}, {"/a/b/@k", "/a/b/@z"}};
+		for(String[] expression : expressions) {
+			for(String equals : new String[]{"=", " =", "= ", " = ", "\n=\t", "  =  "}) {
+				for(String quote : new String[]{"'", "\""}) {
+					for(boolean indent : new boolean[]{false, true}) {
+						for(int maxLength : new int[]{-1, 1000}) {
+							DefaultXmlFilterFactory factory = new DefaultXmlFilterFactory();
+							factory.setIndent(indent);
+							factory.setMaxTextNodeLength(maxLength);
+							factory.setAnonymizeFilters(expression);
+							String xml = "<a><b j" + equals + quote + "=" + quote + " n:k" + equals + quote + "%s" + quote + " l" + equals + quote + "v" + quote + "/></a>";
+							assertEquals(String.format(xml, "[*****]").replaceAll("\\s", ""), 
+									String.valueOf(factory.newXmlFilter().process(String.format(xml, "SECRET"))).replaceAll("\\s", ""), factory.newXmlFilter().toString());
+						}
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void documentTypeWithProcessingInstructionOrComment() {
+		for(String subset : new String[]{"<?pi > <fake> ?>", "<?pi ' ?>", "<!-- c --><!ELEMENT a ANY>", "<!--> <fake> ' --><!ELEMENT a ANY><?x?>", "<!ENTITY e '<fake>'>"}) {
+			for(int maxLength : new int[]{-1, 1000}) {
+				DefaultXmlFilterFactory factory = new DefaultXmlFilterFactory();
+				factory.setMaxTextNodeLength(maxLength);
+				factory.setAnonymizeFilters("/a/b");
+				String xml = "<!DOCTYPE a [" + subset + "]><a><b>%s</b></a>";
+				assertEquals(String.format(xml, "[*****]"), factory.newXmlFilter().process(String.format(xml, "SECRET")));
+			}
+		}
+	}
+
+	@Test
 	public void attributeFilterDoesNotAnonymizeSubtree() {
 		assertFiltered("<a><b k='SECRET'><c>x</c></b></a>", "<a><bk='[*****]'><c>x</c></b></a>", "/a/b/@k");
 	}
