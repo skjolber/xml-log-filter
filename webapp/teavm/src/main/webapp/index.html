@@ -196,6 +196,7 @@
 			font-size: .8rem; font-weight: 500; color: var(--text-label);
 			margin-bottom: .2rem;
 		}
+		.card-header label { display: inline; margin: 0; font: inherit; color: inherit; }
 		label.inline {
 			display: flex; align-items: center; gap: .45rem;
 			font-weight: 400; cursor: pointer; margin-bottom: 0;
@@ -847,7 +848,7 @@ String filtered = filter.process(xml);</pre>
 		<!-- Input -->
 		<div class="card">
 			<div class="card-header">
-				<span id="inputDot" class="dot dot-orange"></span>Input XML
+				<span id="inputDot" class="dot dot-orange"></span><label for="inputXml">Input XML</label>
 				<span id="inputCharCount" class="char-count">0 chars</span>
 				<button type="button" id="pathHelperBtn" class="header-btn" title="List all paths in the input">Path helper</button>
 			</div>
@@ -867,7 +868,7 @@ String filtered = filter.process(xml);</pre>
 
 		<div class="card">
 			<div class="card-header">
-				<span id="outputDot" class="dot dot-green"></span>Filtered XML<span id="filterTiming"></span>
+				<span id="outputDot" class="dot dot-green"></span><label for="outputXml">Filtered XML</label><span id="filterTiming"></span>
 				<span id="outputCharCount" class="char-count">—</span>
 			</div>
 			<div class="card-body">
@@ -885,7 +886,7 @@ String filtered = filter.process(xml);</pre>
 </div>
 
 <!-- Hidden file input for "Load from file" -->
-<input type="file" id="fileInput" accept=".xml,.xsd,.wsdl,.xsl,.svg,.txt,application/xml,text/xml,text/plain" style="display:none">
+<input type="file" id="fileInput" aria-label="XML file" accept=".xml,.xsd,.wsdl,.xsl,.svg,.txt,application/xml,text/xml,text/plain" style="display:none">
 
 <!-- Right-click context menu for the input panel -->
 <div id="inputCtxMenu" role="menu" aria-label="Input options">
@@ -938,7 +939,7 @@ String filtered = filter.process(xml);</pre>
 		<button class="ctx-item" id="ctxOutputPruneAny" role="menuitem">Prune element name (any depth)</button>
 		<div class="ctx-divider" role="separator"></div>
 	</div>
-	<button class="ctx-item" id="ctxOutputCopy" role="menuitem">
+	<button class="ctx-item" id="ctxOutputCopy" role="menuitem" disabled>
 		<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 			<path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
 			<path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5
@@ -946,7 +947,7 @@ String filtered = filter.process(xml);</pre>
 		</svg>
 		Copy to clipboard
 	</button>
-	<button class="ctx-item" id="ctxOutputDownload" role="menuitem">
+	<button class="ctx-item" id="ctxOutputDownload" role="menuitem" disabled>
 		<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 			<path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
 			<path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
@@ -959,7 +960,7 @@ String filtered = filter.process(xml);</pre>
 <div id="urlDialog" role="dialog" aria-modal="true" aria-labelledby="urlDialogTitle">
 	<div class="url-dialog-box">
 		<h3 id="urlDialogTitle">Load XML from URL</h3>
-		<input type="url" id="urlDialogInput" class="url-dialog-input"
+		<input type="url" id="urlDialogInput" aria-label="URL" class="url-dialog-input"
 					 placeholder="https://example.com/data.xml"
 					 autocomplete="off" spellcheck="false">
 		<div id="urlDialogError" aria-live="polite"></div>
@@ -978,7 +979,7 @@ String filtered = filter.process(xml);</pre>
 <div id="pathDialog" role="dialog" aria-modal="true" aria-labelledby="pathDialogTitle">
 	<div class="path-dialog-box">
 		<h3 id="pathDialogTitle">Path helper — paths in input document</h3>
-		<input type="search" id="pathSearch" placeholder="Search paths…" autocomplete="off" spellcheck="false">
+		<input type="search" id="pathSearch" aria-label="Search paths" placeholder="Search paths…" autocomplete="off" spellcheck="false">
 		<div id="pathStatus" aria-live="polite"></div>
 		<ul id="pathList"></ul>
 		<div class="url-dialog-actions">

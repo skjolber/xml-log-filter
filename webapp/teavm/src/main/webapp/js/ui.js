@@ -1,9 +1,10 @@
 /* ── TeaVM bridge ─────────────────────────────────────────────
 	 Capture @JSExport globals immediately after app.js loads so no
 	 later page function can shadow the names.
-	 applyFilter is also captured for the synchronous fallback path. */
-var _teaVMApplyFilter    = applyFilter;
-var _teaVMGetFilterClass = getFilterClass;
+	 applyFilter is also captured for the synchronous fallback path.
+	 Both are null if app.js did not load, see Init below. */
+var _teaVMApplyFilter    = typeof applyFilter === 'function' ? applyFilter : null;
+var _teaVMGetFilterClass = typeof getFilterClass === 'function' ? getFilterClass : null;
 window.XmlFilterApp = {
 	getFilterClass: function() { return _teaVMGetFilterClass.apply(null, arguments); }
 };
@@ -17,26 +18,83 @@ var DEBOUNCE_MS   = 150;
 /* A run which takes longer is stopped, so that a filter which never returns cannot block every later run */
 var WORKER_TIMEOUT_MS = 10000;
 var _workerTimer  = null;
+var _activeJob    = null; /* the job which the worker is running */
+
+/* Each run gets a number, and only the result of the latest is shown */
+var _latestRun    = 0;
+/* The previous output is cleared if there is no new result within this time, so it does not flicker while typing */
+var STALE_OUTPUT_MS = 300;
+var _staleTimer   = null;
 
 function _startFilterWorker() {
 	var worker = new Worker('js/worker.js');
+	var responded = false;
 	_filterWorker = worker;
 	worker.onmessage = function(e) {
 		if (worker !== _filterWorker) return;
+		responded = true;
+		var job = _activeJob;
 		_workerDone();
-		_applyFilterResult(e.data.result, e.data.ms, e.data.inputLen);
+		if (job.run === _latestRun) _applyFilterResult(e.data.result, e.data.ms, e.data.inputLen);
 		_dispatchPendingJob();
 	};
 	worker.onerror = function(e) {
 		if (worker !== _filterWorker) return;
+		var job = _activeJob;
 		_workerDone();
-		document.getElementById('status').textContent = 'Worker error: ' + e.message;
+		worker.terminate();
+		if (responded) {
+			_startFilterWorker();
+			_clearOutput();
+			document.getElementById('status').textContent = 'Worker error: ' + e.message;
+		} else {
+			/* the worker did not load: use the synchronous fallback, also for the current job */
+			_filterWorker = null;
+			if (_teaVMApplyFilter && job && job.run === _latestRun) _dispatchJob(job);
+		}
 		_dispatchPendingJob();
 	};
 }
 
+/* Number the next run, and make sure that the current output is not mistaken for its result */
+function _startRun() {
+	_setExportEnabled(false);
+	document.getElementById('filterTiming').textContent = '';
+	if (!_staleTimer) _staleTimer = setTimeout(_clearOutput, STALE_OUTPUT_MS);
+	return ++_latestRun;
+}
+
+/* Drop everything which is scheduled, queued or running */
+function _cancelRuns() {
+	if (_debounceTimer) { clearTimeout(_debounceTimer); _debounceTimer = null; }
+	_pendingJob = null;
+	_latestRun++;
+}
+
+function _setExportEnabled(enabled) {
+	document.getElementById('ctxOutputCopy').disabled     = !enabled;
+	document.getElementById('ctxOutputDownload').disabled = !enabled;
+}
+
+function _stopStaleTimer() {
+	if (_staleTimer) { clearTimeout(_staleTimer); _staleTimer = null; }
+}
+
+function _clearOutput() {
+	_stopStaleTimer();
+	_setExportEnabled(false);
+	var out = document.getElementById('outputXml');
+	out.value     = '';
+	out.className = 'code-input';
+	document.getElementById('filterTiming').textContent = '';
+	document.getElementById('outputSizer').textContent  = '\n';
+	updateOutputHighlight('', false);
+	updateOutputCount(-1, -1);
+}
+
 function _workerDone() {
 	_workerBusy = false;
+	_activeJob = null;
 	if (_workerTimer) { clearTimeout(_workerTimer); _workerTimer = null; }
 }
 
@@ -53,13 +111,14 @@ try {
 function _dispatchJob(job) {
 	if (_filterWorker) {
 		_workerBusy = true;
+		_activeJob = job;
 		_filterWorker.postMessage(job);
 		_workerTimer = setTimeout(function() {
 			/* the filter did not return: replace the worker, and go on with the latest input */
-			_workerTimer = null;
 			_filterWorker.terminate();
+			_workerDone();
 			_startFilterWorker();
-			_workerBusy = false;
+			_clearOutput();
 			document.getElementById('status').textContent = 'Stopped: the filter did not return within ' + (WORKER_TIMEOUT_MS / 1000) + ' s.';
 			_dispatchPendingJob();
 		}, WORKER_TIMEOUT_MS);
@@ -79,14 +138,19 @@ function _dispatchJob(job) {
 		result = 'Error: ' + e.message;
 	}
 	var ms = (performance.now() - t0).toFixed(2);
-	_applyFilterResult(result, ms, job.inputLen);
+	if (job.run === _latestRun) _applyFilterResult(result, ms, job.inputLen);
 	_dispatchPendingJob();
 }
 
+/* The document as the filter gets it: whitespace and byte order mark are not allowed in front of an XML declaration */
+function _filterInput() {
+	return val('inputXml').replace(/^[\s\uFEFF]+/, '');
+}
+
+/* Throws an error if a max node length is invalid */
 function _collectArgs() {
 	return {
-		/* whitespace and byte order mark are not allowed in front of an XML declaration */
-		input:              val('inputXml').replace(/^[\s\uFEFF]+/, ''),
+		input:              _filterInput(),
 		anonymize:          val('anonymize'),
 		prune:              val('prune'),
 		maxTextNodeLength:  intVal('maxTextNodeLength'),
@@ -102,6 +166,7 @@ function _applyFilterResult(result, ms, inputLen) {
 	var status = document.getElementById('status');
 	var timing = document.getElementById('filterTiming');
 
+	_stopStaleTimer();
 	status.textContent = '';
 	out.className      = 'code-input';
 	out.value = result;
@@ -114,15 +179,30 @@ function _applyFilterResult(result, ms, inputLen) {
 		status.textContent = result;
 		timing.textContent = '';
 		updateOutputCount(inputLen, -1);
+		_setExportEnabled(false);
 	} else {
 		timing.textContent = ' (' + ms + ' ms)';
 		updateOutputCount(inputLen, result.length);
+		_setExportEnabled(true);
 	}
 }
 
 /* ── Helpers ──────────────────────────────────────────────── */
 function val(id)        { return document.getElementById(id).value; }
-function intVal(id)     { var v = parseInt(val(id), 10); return isNaN(v) ? -1 : v; }
+function intVal(id) {
+	var el = document.getElementById(id);
+	/* the value is blank if the browser cannot parse what is in the field */
+	return parseMaxLength(el.validity && el.validity.badInput ? 'invalid' : el.value);
+}
+/* Get a max node length as a Java int, -1 (no limit) if blank. */
+function parseMaxLength(text) {
+	if (!text.trim()) return -1;
+	var value = Number(text);
+	if (!Number.isInteger(value) || value < 0 || value > 2147483647) {
+		throw new Error('Max node lengths must be whole numbers from 0 to 2147483647.');
+	}
+	return value;
+}
 function boolVal(id)    { return document.getElementById(id).checked; }
 function setVal(id, v)  { document.getElementById(id).value   = v; }
 function setChk(id, v)  { document.getElementById(id).checked = v; }
@@ -180,7 +260,7 @@ function validateInputXml() {
 	_validateTimer = setTimeout(function() {
 		_validateTimer = null;
 		/* validate what the filter gets */
-		var error = xmlError(_collectArgs().input);
+		var error = xmlError(_filterInput());
 		_setValidationState(!error, error);
 	}, 200);
 }
@@ -442,10 +522,7 @@ function buildFilterCode(settings, language) {
 
 	[['maxTextNodeLength', 'maxTextNodeLength'], ['maxCDATANodeLength', 'maxCDataNodeLength']].forEach(function(limit) {
 		var value = settings[limit[0]];
-		if (value === -1) return; // no limit
-		if (value < 0) throw new Error('Max node lengths cannot be negative.');
-		if (value > 2147483647) throw new Error('Max node lengths must fit in a Java int.');
-		addCall(limit[1], [value]);
+		if (value !== -1) addCall(limit[1], [value]); // -1 is no limit
 	});
 
 	if (settings.xmlDeclaration) addCall('keepXMLDeclaration', []);
@@ -497,35 +574,32 @@ function setupCodeDialog() {
 
 /* ── Apply filter (dispatches to worker) ─────────────────── */
 function runFilter() {
-	var out    = document.getElementById('outputXml');
 	var status = document.getElementById('status');
+	status.textContent = '';
+
+	/* This invocation wins over any which is scheduled, queued or running */
+	_cancelRuns();
 
 	if (!val('inputXml').trim()) {
-		if (_debounceTimer) { clearTimeout(_debounceTimer); _debounceTimer = null; }
-		_pendingJob = null;
 		if (_workerBusy) {
 			_filterWorker.terminate();
 			_workerDone();
 			_startFilterWorker();
 		}
-		out.value          = '';
-		out.className      = 'code-input';
-		status.textContent = '';
-		document.getElementById('filterTiming').textContent = '';
-		document.getElementById('outputSizer').textContent  = '\n';
-		updateOutputHighlight('', false);
-		updateOutputCount(-1, -1);
+		_clearOutput();
 		return;
 	}
 
-	/* Cancel any pending debounced call — this invocation wins */
-	if (_debounceTimer) { clearTimeout(_debounceTimer); _debounceTimer = null; }
-
-	status.textContent = '';
-	out.className      = 'code-input';
 	updateInputCount();
 
-	var job = _collectArgs();
+	var job;
+	try {
+		job = _collectArgs();
+	} catch(e) {
+		_applyFilterResult('Error: ' + e.message, '', 0);
+		return;
+	}
+	job.run = _startRun();
 	if (_workerBusy) {
 		_pendingJob = job; /* replace any previously queued job */
 	} else {
@@ -536,18 +610,15 @@ function runFilter() {
 /* Debounced entry point used by the live-input handler.
 	 Replaces any unstarted scheduled run so only the last edit fires. */
 function _scheduleLiveFilter() {
-	if (_debounceTimer) { clearTimeout(_debounceTimer); }
 	if (_workerBusy) {
 		/* Worker is running — update pending job immediately so the
 			 already-running job's completion dispatches the latest input. */
-		_pendingJob = _collectArgs();
-		_debounceTimer = null;
-	} else {
-		_debounceTimer = setTimeout(function() {
-			_debounceTimer = null;
-			runFilter();
-		}, DEBOUNCE_MS);
+		runFilter();
+		return;
 	}
+	if (_debounceTimer) { clearTimeout(_debounceTimer); }
+	_startRun();
+	_debounceTimer = setTimeout(runFilter, DEBOUNCE_MS);
 }
 
 /* ── Dark mode ────────────────────────────────────────────── */
@@ -663,6 +734,43 @@ function setupLiveFilter() {
 	updateFilterImpl();
 }
 
+/* ── Encodings ────────────────────────────────────────────── */
+/* Decode an XML document. The encoding is from the byte order mark or the first characters, the HTTP header (if any)
+ * or the XML declaration; otherwise it is UTF-8. Throws an error rather than replacing characters. */
+function decodeXml(bytes, charset) {
+	function startsWith() {
+		return Array.prototype.every.call(arguments, function(b, i) { return bytes[i] === b; });
+	}
+	var detected = null;
+	if (startsWith(0xEF, 0xBB, 0xBF)) detected = 'UTF-8';
+	else if (startsWith(0xFF, 0xFE, 0, 0) || startsWith(0, 0, 0xFE, 0xFF)) detected = 'UTF-32';
+	else if (startsWith(0xFE, 0xFF) || startsWith(0, 0x3C, 0)) detected = 'UTF-16BE';
+	else if (startsWith(0xFF, 0xFE) || (startsWith(0x3C, 0) && bytes[2] !== 0)) detected = 'UTF-16LE';
+
+	var start = String.fromCharCode.apply(null, bytes.subarray(0, 1024));
+	var declared = XML_DECLARATION_ENCODING.exec(start);
+	var encoding = detected || charset || (declared && declared[3]) || 'UTF-8';
+	var decoder;
+	try {
+		decoder = new TextDecoder(encoding, { fatal: true });
+	} catch(e) {
+		throw new Error('The encoding ' + encoding + ' is not supported.');
+	}
+	try {
+		if (!detected && decoder.encoding.startsWith('utf-16')) throw new Error();
+		return decoder.decode(bytes);
+	} catch(e) {
+		throw new Error('The document is not valid ' + encoding + '.');
+	}
+}
+
+var XML_DECLARATION_ENCODING = /^(\s*<\?xml\s[^>]*?\bencoding\s*=\s*)(["'])([^"'>]*)\2/;
+
+/* Files are saved as UTF-8, so the XML declaration must not have another encoding. */
+function withUtf8Declaration(text) {
+	return text.replace(XML_DECLARATION_ENCODING, '$1$2UTF-8$2');
+}
+
 /* ── Per-section examples ─────────────────────────────────── */
 var sectionExamples = {
 	anonymize: {
@@ -736,13 +844,9 @@ function loadSectionExample(section) {
 	if (document.getElementById('liveFilter').checked) {
 		runFilter();
 	} else {
-		document.getElementById('outputXml').value         = '';
-		document.getElementById('status').textContent       = '';
-		document.getElementById('filterTiming').textContent = '';
-		document.getElementById('outputXml').className     = 'code-input';
-		document.getElementById('outputSizer').textContent  = '\n';
-		updateOutputHighlight('', false);
-		updateOutputCount(-1, -1);
+		_cancelRuns();
+		_clearOutput();
+		document.getElementById('status').textContent = '';
 	}
 	saveSettings();
 }
@@ -863,9 +967,18 @@ function setupInputContextMenu() {
 		var file = fileInput.files[0];
 		if (!file) return;
 		var reader = new FileReader();
-		reader.onload  = function(ev) { _setInputText(ev.target.result); };
+		reader.onload  = function(ev) {
+			var text;
+			try {
+				text = decodeXml(new Uint8Array(ev.target.result));
+			} catch(e) {
+				alert('Could not read the selected file: ' + e.message);
+				return;
+			}
+			_setInputText(text);
+		};
 		reader.onerror = function()   { alert('Could not read the selected file.'); };
-		reader.readAsText(file);
+		reader.readAsArrayBuffer(file);
 	});
 
 	/* ── Load from URL ── */
@@ -917,7 +1030,9 @@ function setupInputContextMenu() {
 			.then(function(res) {
 				if (!res.ok) throw new Error('HTTP ' + res.status);
 				/* Validate content-type; treat a missing header as acceptable */
-				var ct = (res.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+				var contentType = res.headers.get('content-type') || '';
+				var charset = /;\s*charset\s*=\s*"?([^\s;"]+)/i.exec(contentType);
+				var ct = contentType.toLowerCase().split(';')[0].trim();
 				if (ct) {
 					if (!ALLOWED_CT.test(ct)) throw new Error('Unexpected content type \u201C' + ct + '\u201D');
 				}
@@ -939,7 +1054,7 @@ function setupInputContextMenu() {
 				return pump().then(function() {
 					var buf = new Uint8Array(received), off = 0;
 					for (var i = 0; i < chunks.length; i++) { buf.set(chunks[i], off); off += chunks[i].length; }
-					return new TextDecoder().decode(buf);
+					return decodeXml(buf, charset && charset[1]);
 				});
 			})
 			.then(function(text) {
@@ -1125,7 +1240,7 @@ function setupOutputContextMenu() {
 		hideCtxMenu();
 		var text = document.getElementById('outputXml').value;
 		if (!text) return;
-		var blob = new Blob([text], { type: 'application/xml' });
+		var blob = new Blob([withUtf8Declaration(text)], { type: 'application/xml' });
 		var url  = URL.createObjectURL(blob);
 		var a    = document.createElement('a');
 		a.href     = url;
