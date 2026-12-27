@@ -26,6 +26,9 @@ public class PathItemFactory {
 			// everything below pruned elements is skipped
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
+		if(node.isOverlap()) {
+			return new OverlapPathItem(level, parent, node);
+		}
 		
 		ExpressionNode star = node.find(AbstractXPathFilter.STAR);
 		if(children.size() == 1) {

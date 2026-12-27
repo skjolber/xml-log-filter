@@ -60,5 +60,16 @@ public class MultiPathItemTest {
 		assertSame(p, item.matchPath(0, "my".toCharArray(), 0, 2));
 	}
 
+	@Test
+	public void testNamesAreCopied() {
+		String[] names = {"secret", "other"};
+		MultiPathItem item = new MultiPathItem(names, 1, null);
+		EndPathItem next = new EndPathItem(2, item, null);
+		item.setNext(next, 0);
+		
+		names[0] = "changed";
+		
+		assertSame(next, item.matchPath(1, "secret"));
+		assertSame(next, item.matchPath(1, "secret".toCharArray(), 0, 6));
+	}
 }
-

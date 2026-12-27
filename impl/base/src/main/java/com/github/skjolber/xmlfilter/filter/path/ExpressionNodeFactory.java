@@ -8,6 +8,19 @@ import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
 
 public class ExpressionNodeFactory {
 
+	/** Default limit for the number of nodes added by merging star nodes into their siblings */
+	public static final int MAX_STAR_COPIES = 1024;
+
+	private final int maxStarCopies;
+
+	public ExpressionNodeFactory() {
+		this(MAX_STAR_COPIES);
+	}
+
+	public ExpressionNodeFactory(int maxStarCopies) {
+		this.maxStarCopies = maxStarCopies;
+	}
+
 	// /one/two/three/five
 	// /one/two/*/three1
 	// /one/two/@four
@@ -54,23 +67,34 @@ public class ExpressionNodeFactory {
 		// /one/two/*/three1
 		//
 		// so add star children, filter type and attributes to non-star siblings.
+		//
+		// The number of nodes can double for each level with a star, so there is a limit. Beyond
+		// the limit, nodes are left as is, and the overlap is resolved when filtering.
 		
+		int copies = 0;
 		List<ExpressionNode> nodes = new ArrayList<>();
 		nodes.add(root);
 		while(!nodes.isEmpty()) {
 			List<ExpressionNode> nextNodes = new ArrayList<>();
 			for(ExpressionNode current : nodes) {
 				List<ExpressionNode> currentChildren = current.getChildren();
-				nextNodes.addAll(currentChildren);
 				
 				ExpressionNode starNode = current.find(AbstractXPathFilter.STAR);
-				if(starNode != null) {
+				if(starNode != null && currentChildren.size() > 1) {
+					long count = (long)starNode.size() * (currentChildren.size() - 1);
+					if(copies + count > maxStarCopies) {
+						current.setOverlap(true);
+						continue;
+					}
+					copies += count;
+					
 					for(ExpressionNode targetNode : currentChildren) {
 						if(starNode != targetNode) {
 							targetNode.merge(starNode);
 						}
 					}
 				}
+				nextNodes.addAll(currentChildren);
 			}
 			nodes = nextNodes;
 		}
