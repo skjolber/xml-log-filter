@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
 
-public class OverlapPathItemTest {
+public class OverlappingStarPathItemTest {
 
 	private static final String[] NAMES = {"a", "b", "x", "n:a"};
 	private static final String[] ATTRIBUTES = {"k", "l", "m"};
@@ -26,7 +26,7 @@ public class OverlapPathItemTest {
 	@Test
 	public void testSameAsMergedStars() {
 		PathItem overlap = create(0);
-		assertTrue(overlap instanceof OverlapPathItem);
+		assertTrue(overlap instanceof OverlappingStarPathItem);
 		
 		assertSameMatches(create(1000), overlap, 1, new ArrayList<>(), NAMES);
 	}
@@ -81,8 +81,27 @@ public class OverlapPathItemTest {
 		}
 		PathItem merged = new PathItemFactory().create(new ExpressionNodeFactory(1000).toExpressionNode(expressions, types));
 		PathItem overlap = new PathItemFactory().create(new ExpressionNodeFactory(0).toExpressionNode(expressions, types));
-		assertTrue(overlap instanceof OverlapPathItem);
+		assertTrue(overlap instanceof OverlappingStarPathItem);
 
 		assertSameMatches(merged, overlap, 1, new ArrayList<>(), "a", "ab", "abc", "ac", "b", "bc", "\u00e5", "\u01e5", "\u02e5", "x", "y");
+	}
+
+	@Test
+	public void testLongPathsDoNotOverflowStack() throws Exception {
+		// the long path is not merged, as the wildcards are above the limit
+		String[] expressions = {"/a/*", "/a".repeat(20_000), "/*" + "/b".repeat(515), "/c/d"};
+		FilterType[] types = {FilterType.ANON, FilterType.ANON, FilterType.ANON, FilterType.ANON};
+
+		PathItem[] result = new PathItem[1];
+		// use a fixed stack size, as the default differs between platforms
+		Thread thread = new Thread(null, () -> {
+			result[0] = new PathItemFactory().create(new ExpressionNodeFactory().toExpressionNode(expressions, types));
+		}, "small-stack", 512 * 1024);
+		thread.start();
+		thread.join();
+
+		assertTrue(result[0] instanceof OverlappingStarPathItem);
+		assertEquals(FilterType.ANON, result[0].matchPath(1, "a").matchPath(2, "a").getType());
+		assertEquals(FilterType.ANON, result[0].matchPath(1, "c").matchPath(2, "d").getType());
 	}
 }

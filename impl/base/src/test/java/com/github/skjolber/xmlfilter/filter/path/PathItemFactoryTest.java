@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
@@ -234,4 +239,26 @@ public class PathItemFactoryTest extends AbstractPathTest {
 		assertFalse(root.matchPath(1, "xa").hasType());
 	}
 
+	@Test
+	public void testLookupTablesBelowOverlap() {
+		// few names below g, many names below h
+		List<String> expressions = new ArrayList<>(Arrays.asList("/*/z", "/g/i/a", "/g/i/b"));
+		for(int i = 0; i <= OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLE; i++) {
+			expressions.add("/h/i/n" + i);
+		}
+		FilterType[] types = new FilterType[expressions.size()];
+		Arrays.fill(types, FilterType.ANON);
+
+		ExpressionNode overlap = new ExpressionNodeFactory(0).toExpressionNode(expressions.toArray(new String[0]), types);
+		assertTrue(overlap.isOverlap());
+		new PathItemFactory().create(overlap);
+		assertNull(overlap.find("g").find("i").getPathNames());
+		assertNotNull(overlap.find("h").find("i").getPathNames());
+
+		// always used when merged
+		ExpressionNode merged = new ExpressionNodeFactory().toExpressionNode(expressions.toArray(new String[0]), types);
+		assertFalse(merged.isOverlap());
+		new PathItemFactory().create(merged);
+		assertNotNull(merged.find("g").find("i").getPathNames());
+	}
 }

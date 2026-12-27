@@ -26,10 +26,15 @@ public class PathItemFactory {
 		Map<List<String>, PathNames> pathNames = new HashMap<>();
 		
 		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		Deque<ExpressionNode> overlapNodes = new ArrayDeque<>(); // overlaps, and all nodes below them
 		nodes.add(root);
-		while(!nodes.isEmpty()) {
-			ExpressionNode node = nodes.removeLast();
-			nodes.addAll(node.getChildren());
+		while(!nodes.isEmpty() || !overlapNodes.isEmpty()) {
+			boolean overlap = nodes.isEmpty();
+			ExpressionNode node = overlap ? overlapNodes.removeLast() : nodes.removeLast();
+			if(node.isOverlap()) {
+				overlap = true;
+			}
+			(overlap ? overlapNodes : nodes).addAll(node.getChildren());
 			
 			if(node.getChildren().size() > 1) {
 				List<String> names = new ArrayList<>();
@@ -38,7 +43,10 @@ public class PathItemFactory {
 						names.add(child.getPath());
 					}
 				}
-				node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+				// there are no lookup tables for a few names below an overlap
+				if(!overlap || names.size() > OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLE) {
+					node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+				}
 			}
 		}
 	}
@@ -73,7 +81,7 @@ public class PathItemFactory {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
 		if(node.isOverlap()) {
-			return new OverlapPathItem(level, parent, node);
+			return new OverlappingStarPathItem(level, parent, node);
 		}
 		
 		ExpressionNode star = node.find(AbstractXPathFilter.STAR);
