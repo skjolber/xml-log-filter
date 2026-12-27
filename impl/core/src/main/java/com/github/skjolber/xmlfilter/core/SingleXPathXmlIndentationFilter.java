@@ -191,7 +191,10 @@ public class SingleXPathXmlIndentationFilter extends SingleCharArrayXPathFilter 
 								// skip the whole XML declaration
 								sourceStart = offset;
 							} else {
-								indent.append(buffer, level);
+								// nothing is allowed in front of the XML declaration
+								if(level != 0 || !startsWithXMLDeclaration(chars, sourceStart, length)) {
+									indent.append(buffer, level);
+								}
 	
 								// complete processing instruction
 								buffer.append(chars, sourceStart, offset - sourceStart);
