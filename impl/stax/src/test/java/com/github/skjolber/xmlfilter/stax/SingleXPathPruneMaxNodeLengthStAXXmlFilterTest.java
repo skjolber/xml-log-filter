@@ -1,6 +1,7 @@
 package com.github.skjolber.xmlfilter.stax;
 
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -120,5 +121,11 @@ public class SingleXPathPruneMaxNodeLengthStAXXmlFilterTest extends SingleXPathS
 		XmlFilter filter = new SingleXPathPruneMaxNodeLengthStAXXmlFilter(true, DEFAULT_XPATH, -1, -1, xmlInputFactory, xmlOutputFactory);
 		assertFalse(filter.process("<xml></xml>".toCharArray(), 0, 100, new StringBuilder()));
 	}
-	
+
+	@Test
+	public void filter_sameNameInOtherElements_notFiltered() throws Exception {
+		// after an empty element, and after an end tag
+		XmlFilter filter = new SingleXPathPruneMaxNodeLengthStAXXmlFilter(true, "/a/b/c", -1, -1, xmlInputFactory, xmlOutputFactory);
+		assertEquals("<a><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c><!-- [SUBTREE REMOVED] --></c><d/></b><c>3</c><x><c>3</c></x><b><c><!-- [SUBTREE REMOVED] --></c></b></a>", filter.process("<a><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>2</c><d/></b><c>3</c><x><c>3</c></x><b><c>4</c></b></a>"));
+	}
 }

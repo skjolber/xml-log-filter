@@ -116,6 +116,15 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 		}
 	}
 	
+	protected static String[] parse(String expression) {
+		String[] split = expression.split("/");
+		String[] elementPath = new String[split.length - 1];
+		for(int k = 0; k < elementPath.length; k++) {
+			elementPath[k] = intern(split[k + 1]);
+		}
+		return elementPath;
+	}
+
 	protected static PathItem createPathItem(List<String> expressions, List<FilterType> types) {
 		return PATH_ITEM_FACTORY.create(EXPRESSION_NODE_FACTORY.toExpressionNode(expressions, types));
 	}
@@ -241,6 +250,14 @@ public abstract class AbstractXPathFilter extends AbstractXmlFilter {
 		}
 		
 		return offset;
+	}
+	
+	protected static char[][] toCharArray(String[] pathStrings) {
+		char[][] paths = new char[pathStrings.length][];
+		for(int i = 0; i < pathStrings.length; i++) {
+			paths[i] = intern(pathStrings[i].toCharArray());
+		}
+		return paths;
 	}
 	
 	@Override

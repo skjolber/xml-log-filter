@@ -34,4 +34,12 @@ public class AnyPathFiltersTest {
 		assertMatch(FilterType.PRUNE, AnyPathFilters.create(anon, prune), "a");
 		assertMatch(FilterType.PRUNE, AnyPathFilters.create(prune, anon), "a");
 	}
+
+	@Test
+	public void testNotAscii() {
+		AnyPathFilters filters = AnyPathFilters.create(new AnyPathFilter("\u00e5b", FilterType.ANON), new AnyPathFilter("eb", FilterType.PRUNE));
+		assertMatch(FilterType.ANON, filters, "\u00e5b");
+		assertMatch(FilterType.PRUNE, filters, "eb");
+		assertMatch(null, filters, "\u01e5b");
+	}
 }

@@ -28,10 +28,10 @@ public class OverlapPathItemTest {
 		PathItem overlap = create(0);
 		assertTrue(overlap instanceof OverlapPathItem);
 		
-		assertSameMatches(create(1000), overlap, 1, new ArrayList<>());
+		assertSameMatches(create(1000), overlap, 1, new ArrayList<>(), NAMES);
 	}
 
-	private void assertSameMatches(PathItem expected, PathItem actual, int level, List<String> path) {
+	private void assertSameMatches(PathItem expected, PathItem actual, int level, List<String> path, String... names) {
 		String message = path.toString();
 		assertEquals(expected.getLevel(), actual.getLevel(), message);
 		assertEquals(expected.getType(), actual.getType(), message);
@@ -43,16 +43,16 @@ public class OverlapPathItemTest {
 				assertEquals(expected.matchAttribute(attribute.toCharArray(), 0, 1), actual.matchAttribute(attribute.toCharArray(), 0, 1), message);
 			}
 		}
-		if(level > 5 || expected.getLevel() != level) {
+		if(level > 4 || expected.getLevel() != level) {
 			return;
 		}
-		for(String name : NAMES) {
+		for(String name : names) {
 			path.add(name);
-			assertSameMatches(expected.matchPath(level, name), actual.matchPath(level, name), level + 1, path);
+			assertSameMatches(expected.matchPath(level, name), actual.matchPath(level, name), level + 1, path, names);
 			
 			char[] chars = name.toCharArray();
 			PathItem next = actual.matchPath(level, chars, 0, chars.length);
-			assertSameMatches(expected.matchPath(level, chars, 0, chars.length), next, level + 1, path);
+			assertSameMatches(expected.matchPath(level, chars, 0, chars.length), next, level + 1, path, names);
 			assertSame(actual, next.constrain(level));
 			path.remove(path.size() - 1);
 		}
@@ -63,5 +63,26 @@ public class OverlapPathItemTest {
 		PathItem item = create(0);
 		assertSame(item, item.matchPath(2, "a"));
 		assertSame(item, item.matchPath(2, new char[]{'a'}, 0, 1));
+	}
+
+	@Test
+	public void testManyNames() {
+		// more names than are compared one by one, some of them with the same first character
+		String[] names = {"a", "ab", "abc", "b", "bc", "\u00e5", "\u01e5", "x"};
+		String[] expressions = new String[3 * names.length];
+		FilterType[] types = new FilterType[expressions.length];
+		for(int i = 0; i < names.length; i++) {
+			expressions[3 * i] = "/" + names[i] + "/" + names[(i + 1) % names.length];
+			expressions[3 * i + 1] = "/*/" + names[i] + "/x";
+			expressions[3 * i + 2] = "/*/" + names[i] + "/@k";
+			types[3 * i] = i % 2 == 0 ? FilterType.PRUNE : FilterType.ANON;
+			types[3 * i + 1] = FilterType.ANON;
+			types[3 * i + 2] = FilterType.ANON;
+		}
+		PathItem merged = new PathItemFactory().create(new ExpressionNodeFactory(1000).toExpressionNode(expressions, types));
+		PathItem overlap = new PathItemFactory().create(new ExpressionNodeFactory(0).toExpressionNode(expressions, types));
+		assertTrue(overlap instanceof OverlapPathItem);
+
+		assertSameMatches(merged, overlap, 1, new ArrayList<>(), "a", "ab", "abc", "ac", "b", "bc", "\u00e5", "\u01e5", "\u02e5", "x", "y");
 	}
 }

@@ -1,20 +1,34 @@
 package com.github.skjolber.xmlfilter.filter.path;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
 
 public class ExpressionNode {
 	
+	private static final int MAX_CHILDREN_WITHOUT_MAP = 8;
+
 	private String path;
 	private int index;
 	private boolean overlap;
 	private FilterType filterType;
-	private List<String> attributes = new ArrayList<>();
+	/** names of the children, shared with other nodes; or null */
+	private PathNames pathNames;
+	private Set<String> attributes = new LinkedHashSet<>();
 	private List<ExpressionNode> children = new ArrayList<>();
+	/** children by path, or null if there are only a few */
+	private Map<String, ExpressionNode> childrenByPath;
 	
 	public ExpressionNode find(String path) {
+		if(childrenByPath != null) {
+			return childrenByPath.get(path);
+		}
 		for (ExpressionNode expressionNode : children) {
 			if(expressionNode.path.equals(path)) {
 				return expressionNode;
@@ -32,7 +46,7 @@ public class ExpressionNode {
 	public void append(ExpressionNode node) {
 		ExpressionNode preexisting = find(node.path);
 		if(preexisting == null) {
-			children.add(node.copy());
+			add(node.copy());
 		} else {
 			preexisting.merge(node);
 		}
@@ -54,6 +68,26 @@ public class ExpressionNode {
 		}
 	}
 
+	/**
+	 * Count the nodes which {@linkplain #merge(ExpressionNode)} would add.
+	 *
+	 * @param node node to merge
+	 * @return number of nodes
+	 */
+
+	public int countMerge(ExpressionNode node) {
+		int count = 0;
+		for (ExpressionNode child : node.children) {
+			ExpressionNode preexisting = find(child.path);
+			if(preexisting == null) {
+				count += child.size();
+			} else {
+				count += preexisting.countMerge(child);
+			}
+		}
+		return count;
+	}
+
 	public ExpressionNode copy() {
 		ExpressionNode copy = new ExpressionNode();
 		copy.path = path;
@@ -62,7 +96,7 @@ public class ExpressionNode {
 		copy.filterType = filterType;
 		copy.attributes.addAll(attributes);
 		for (ExpressionNode child : children) {
-			copy.children.add(child.copy());
+			copy.add(child.copy());
 		}
 		return copy;
 	}
@@ -133,6 +167,14 @@ public class ExpressionNode {
 
 	public void add(ExpressionNode node) {
 		children.add(node);
+		if(childrenByPath != null) {
+			childrenByPath.putIfAbsent(node.path, node);
+		} else if(children.size() > MAX_CHILDREN_WITHOUT_MAP) {
+			childrenByPath = new HashMap<>();
+			for (ExpressionNode child : children) {
+				childrenByPath.putIfAbsent(child.path, child);
+			}
+		}
 	}
 
 	public void addFilterType(FilterType filterType) {
@@ -140,9 +182,7 @@ public class ExpressionNode {
 	}
 
 	public void addAttribute(String attribute) {
-		if(!attributes.contains(attribute)) {
-			attributes.add(attribute);
-		}
+		attributes.add(attribute);
 	}
 
 	public String getPath() {
@@ -166,11 +206,34 @@ public class ExpressionNode {
 	}
 
 	public List<String> getAttributes() {
-		return attributes;
+		return new ArrayList<>(attributes);
 	}
 
+	/**
+	 * Get the children, use {@linkplain #add(ExpressionNode)} to add more.
+	 *
+	 * @return unmodifiable list
+	 */
+
 	public List<ExpressionNode> getChildren() {
-		return children;
+		return Collections.unmodifiableList(children);
+	}
+
+	/**
+	 * Replace the children of this node with those of another node.
+	 */
+
+	void setChildren(ExpressionNode node) {
+		this.children = node.children;
+		this.childrenByPath = node.childrenByPath;
+	}
+
+	PathNames getPathNames() {
+		return pathNames;
+	}
+
+	void setPathNames(PathNames pathNames) {
+		this.pathNames = pathNames;
 	}
 
 }

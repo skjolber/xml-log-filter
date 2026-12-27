@@ -1,5 +1,6 @@
 package com.github.skjolber.xmlfilter.filter.path;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -9,11 +10,11 @@ import java.util.List;
 
 public class PathNames {
 
-	protected final String[] names;
-	protected final char[][] nameChars;
+	final String[] names;
+	final char[][] nameChars;
 
 	/** {@code charDispatch[c]} lists the indices {@code i} where {@code nameChars[i][0] & 0xFF == c}. */
-	protected final int[][] charDispatch;
+	final int[][] charDispatch;
 
 	public PathNames(List<String> names) {
 		this(names.toArray(new String[names.size()]));
@@ -23,6 +24,14 @@ public class PathNames {
 		this.names = names.clone();
 		this.nameChars = PathItem.toChars(this.names);
 		this.charDispatch = PathItem.buildCharDispatch(this.nameChars);
+	}
+
+	/**
+	 * Check whether these are the names, in the same order.
+	 */
+
+	boolean isNames(List<String> names) {
+		return names.equals(Arrays.asList(this.names));
 	}
 
 	public int size() {

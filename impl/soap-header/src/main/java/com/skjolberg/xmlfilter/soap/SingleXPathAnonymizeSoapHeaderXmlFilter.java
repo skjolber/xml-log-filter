@@ -25,7 +25,6 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanBeyondSta
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanProcessingInstructionEnd;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
-import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 /**
  * 
@@ -43,7 +42,10 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 
 	public CharArrayFilter ranges(final char[] chars, int offset, int length) {		
 
-		PathItem pathItem = this.pathItem;
+		int matches = 0;
+		
+		final char[][] elementPaths = this.paths;
+		final char[] attribute = this.attribute;
 		
 		CharArrayFilter filter = new CharArrayFilter();
 		
@@ -67,7 +69,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 					}
 				} while(offset < length);
 				if(offset < length) {
-					if(pathItem.hasType() && (type != Type.INCREMENT || chars[offset] != '/')) {
+					if(attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset] != '/')) {
 						// text followed by something else than the end tag, or preceded by child nodes
 						filter.addAnonymizeText(chars, sourceStart, offset - 1);
 						sourceStart = offset - 1;
@@ -77,14 +79,14 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 							if(type == Type.INCREMENT) {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(pathItem.hasType() || (pathItem.hasAttributes() && pathItem.getLevel() == level + 1)) {
+								if(matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(sourceStart < offset - 1) {
 										filter.add(sourceStart, offset - 1, FILTER_ANON);
 									}
 								}
 							}
 							// count each matching element once, regardless of the number of ranges filtered
-							if(pathItem.isEnd() && pathItem.getLevel() == level + 1 && filter.getFilterCount() > filterCount) {
+							if(level == elementPaths.length && matches >= elementPaths.length && filter.getFilterCount() > filterCount) {
 								filterCount = filter.getFilterCount();
 								elementCount++;
 								if(elementCount >= filterMatches) {
@@ -93,7 +95,9 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 							}
 							level--;
 							
-							pathItem = pathItem.constrain(level + 1);
+							if(matches >= level) {
+								matches = level;
+							}
 		
 							offset = scanBeyondStartElement(chars, offset + 2, length); // + 3
 							
@@ -122,7 +126,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 								
 								offset = scanBeyondCDataEnd(chars, offset + 10, length); // + 11
 								
-								if(pathItem.hasType() || (pathItem.hasAttributes() && pathItem.getLevel() == level + 1)) {
+								if((matches >= elementPaths.length && (attribute == null || level == elementPaths.length))) {
 									if(offset - sourceStart > 0) {
 										filter.add(sourceStart + 3, offset - 3, FILTER_ANON);
 									}
@@ -160,7 +164,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 						default : {
 							// start element
 							
-							if(pathItem.getLevel() == level + 1 && !pathItem.isEnd()) {
+							if(matches == level && level < elementPaths.length) {
 								// first match element, then attribute
 								// match element
 								
@@ -185,14 +189,16 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 									}
 								}
 
-								pathItem = pathItem.matchPath(level + 1, chars, sourceStart, offset);
-								
-								// if element matches, match attribute
-								if(pathItem.hasAttributes()) {
-									// find start of first attribute
-									offset = matchAttribute(chars, offset, length, pathItem, filter);
+								if(matchXPath(chars, sourceStart, offset, elementPaths[matches])) {
+									matches++;
+									
+									// if element matches, match attribute
+									if(attribute != null && matches == elementPaths.length) {
+										// find start of first attribute
+										offset = matchAttribute(chars, offset, length, attribute, filter);
+									}
 								}
-							} else if(level == 1 && !pathItem.hasType()) {
+							} else if(level == 1 && (attribute != null || matches < elementPaths.length)) {
 								sourceStart = offset; // start of element name
 
 								// scan to end of local name
@@ -217,7 +223,7 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 							
 							if(chars[offset - 2] == '/') {
 								// empty element
-								if(pathItem.isEnd() && pathItem.getLevel() == level + 2 && filter.getFilterCount() > filterCount) {
+								if(level + 1 == elementPaths.length && matches == elementPaths.length && filter.getFilterCount() > filterCount) {
 									// attribute match
 									filterCount = filter.getFilterCount();
 									elementCount++;
@@ -225,7 +231,9 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilter extends AbstractSingleXPath
 										return filter;
 									}
 								}
-								pathItem = pathItem.constrain(level + 1);
+								if(matches >= level) {
+									matches = level;
+								}
 								
 								// do not increment level
 								type = Type.DECREMENT;

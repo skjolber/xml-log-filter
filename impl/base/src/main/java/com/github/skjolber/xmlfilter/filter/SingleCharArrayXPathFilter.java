@@ -20,15 +20,41 @@ package com.github.skjolber.xmlfilter.filter;
 import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.isIndentationWhitespace;
 
 import com.github.skjolber.indent.Indent;
-import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 public abstract class SingleCharArrayXPathFilter extends AbstractSingleXPathXmlFilter {
 
+	/** Most of the filters match these directly rather than using a path item, which is slower for a single expression */
+	protected final char[][] paths;
+	protected final char[] attribute;
+	
 	public SingleCharArrayXPathFilter(boolean declaration, Indent indentation, int maxTextNodeLength, int maxCDATANodeLength, String expression, FilterType type) {
 		super(declaration, indentation, maxTextNodeLength, maxCDATANodeLength, expression, type);
+		
+		char[][] paths = toCharArray(parse(expression));
+		if(paths[paths.length - 1][0] == '@') {
+			//remove @
+			if(type == FilterType.PRUNE) {
+				throw new IllegalArgumentException("Attribute match XPath for prune not supported");
+			}
+			char[] attribute = new char[paths[paths.length - 1].length - 1];
+			System.arraycopy(paths[paths.length - 1], 1, attribute, 0, attribute.length);
+			
+			this.attribute = intern(attribute);
+			
+			char[][] elementPath = new char[paths.length - 1][];
+			System.arraycopy(paths, 0, elementPath, 0, elementPath.length);
+			
+			paths = elementPath;
+		} else {
+			attribute = null;
+		}
+		for(int i = 0; i < paths.length; i++) {
+			paths[i] = intern(paths[i]);
+		}
+		this.paths = paths;
 	}
 	
-	protected static int matchAttribute(final char[] chars, int offset, int length, final PathItem pathItem, CharArrayFilter filter) {
+	protected static int matchAttribute(final char[] chars, int offset, int length, final char[] attribute, CharArrayFilter filter) {
 		while(offset < length && chars[offset] != '>') {
 			// some attributes use ', others " as delimiters
 			
@@ -53,7 +79,7 @@ public abstract class SingleCharArrayXPathFilter extends AbstractSingleXPathXmlF
 
 					} while(chars[offset] != '='); // && !isIndentationWhitespace(chars[offset]));
 					
-					if(pathItem.matchAttribute(chars, sourceStart, findEndOfAttributeName(chars, sourceStart, offset))) {
+					if(matchXPath(chars, sourceStart, findEndOfAttributeName(chars, sourceStart, offset), attribute)) {
 						filter.add(scanToStartOfAttributeValue(chars, offset), offset = scanToEndOfAttributeValue(chars, offset, length), FILTER_ANON);
 					} else {
 						offset = scanToEndOfAttributeValue(chars, offset, length);

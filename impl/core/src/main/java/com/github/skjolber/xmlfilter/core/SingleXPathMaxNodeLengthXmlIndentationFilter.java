@@ -32,7 +32,6 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.startsWithXML
 
 import com.github.skjolber.indent.Indent;
 import com.github.skjolber.xmlfilter.filter.SingleCharArrayXPathFilter;
-import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 
 /**
@@ -56,10 +55,10 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 		 * Implementation note: cdata + comments characters handled locally
 		 *  
 		 */
-		PathItem pathItem = this.pathItem;
-		int pathLevel = pathItem.getLevel();
+		int matches = 0;
 		
 		final FilterType filterType = this.filterType;
+		final char[][] elementPaths = this.paths;
 
 		final int bufferLength = buffer.length();
 		
@@ -76,7 +75,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 			while(offset < length) {
 	
 				if(chars[offset] == '<') {
-					if(pathItem.getType() == FilterType.ANON && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
+					if(filterType == FilterType.ANON && attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset + 1] != '/')) {
 						// text followed by something else than the end tag, or preceded by child nodes
 						if(!isWhitespace(chars, sourceStart, offset)) {
 							buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
@@ -98,7 +97,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 							} else {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(filterType == FilterType.ANON && (pathItem.hasType() || (pathLevel == level + 1 && pathItem.hasAttributes()))) {
+								if(filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(sourceStart < offset) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 									
@@ -121,9 +120,8 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 								}
 								level--;
 							}
-							if(pathLevel > level + 1) {
-								pathItem = pathItem.constrain(level + 1);
-								pathLevel = pathItem.getLevel();
+							if(matches >= level) {
+								matches = level;
 							}
 		
 							offset = scanBeyondStartElement(chars, offset + 3, length);
@@ -169,7 +167,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 								
 								offset = scanBeyondCDataEnd(chars, offset + 2, length);
 									
-								if(filterType == FilterType.ANON && (pathItem.hasType() || (pathLevel == level + 1 && pathItem.hasAttributes()))) {
+								if((filterType == FilterType.ANON && matches >= elementPaths.length && (attribute == null || level == elementPaths.length))) {
 									if(offset - sourceStart - 3 > 0) {
 										buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 									
@@ -245,7 +243,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 							indent.append(buffer, level);
 		
 							match:
-							if(pathLevel == level + 1 && !pathItem.isEnd()) {
+							if(matches == level && level < elementPaths.length) {
 								// scan to end of local name
 								offset+=2; // skip < and a character
 								while(offset < length) {
@@ -259,10 +257,9 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 									offset++;
 								}
 								
-								pathItem = pathItem.matchPath(level + 1, chars, sourceStart + 1, offset);
-								pathLevel = pathItem.getLevel();
-								if(pathLevel == level + 1) {
-									// no match
+								if(matchXPath(chars, sourceStart + 1, offset, elementPaths[matches])) {
+									matches++;
+								} else {
 									break match;
 								}
 							
@@ -270,7 +267,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 								buffer.append(chars, sourceStart, offset - sourceStart);
 								sourceStart = offset;
 
-								if(pathItem.hasAttributes()) {
+								if(attribute != null && matches == elementPaths.length) {
 									// find start of first attribute
 									while(offset < length && chars[offset] != '>') {
 										// some attributes use ', others " as delimiters
@@ -301,7 +298,7 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 	
 												offset = scanToEndOfAttributeValue(chars, offset, length);
 												
-												if(pathItem.matchAttribute(chars, attributeNameStart, findEndOfAttributeName(chars, attributeNameStart, sourceStart))) {
+												if(matchXPath(chars, attributeNameStart, findEndOfAttributeName(chars, attributeNameStart, sourceStart), attribute)) {
 													buffer.append(chars, sourceStart, scanToStartOfAttributeValue(chars, sourceStart) - sourceStart); // =" or ='
 													buffer.append(FILTER_ANONYMIZE_MESSAGE_CHARS);
 													sourceStart = offset;
@@ -325,14 +322,13 @@ public class SingleXPathMaxNodeLengthXmlIndentationFilter extends SingleCharArra
 							
 							if(chars[offset - 2] == '/') {
 								// empty element
-								if(pathLevel > level + 1) {
-									pathItem = pathItem.constrain(level + 1);
-									pathLevel = pathItem.getLevel();
+								if(matches >= level) {
+									matches = level;
 								}
 								
 								type = Type.DECREMENT;
 								// do not increment level
-							} else if(pathItem.getType() == FilterType.PRUNE) {
+							} else if(filterType == FilterType.PRUNE && matches >= elementPaths.length) {
 								offset = skipSubtree(chars, offset, length);
 								
 								level++;

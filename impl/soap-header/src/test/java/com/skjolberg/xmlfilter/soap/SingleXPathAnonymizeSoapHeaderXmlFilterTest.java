@@ -1,6 +1,7 @@
 package com.skjolberg.xmlfilter.soap;
 
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -71,5 +72,11 @@ public class SingleXPathAnonymizeSoapHeaderXmlFilterTest extends SingleXPathStAX
 		String process = filter.process(string);
 		assertFalse(process.contains("password"));
 	}
-	
+
+	@Test
+	public void filter_sameNameInOtherElements_notFiltered() throws Exception {
+		// after an empty element, and after an end tag
+		XmlFilter filter = new SingleXPathAnonymizeSoapHeaderXmlFilter(true, "/Envelope/Header/b/c", -1);
+		assertEquals("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>[*****]</c><d/></b><c>3</c><x><c>3</c></x><b><c>[*****]</c></b></Header><Body>5</Body></Envelope>", filter.process("<Envelope><Header><b k=\"1\"/><x><c>1</c></x><c>1</c><b><c>2</c><d/></b><c>3</c><x><c>3</c></x><b><c>4</c></b></Header><Body>5</Body></Envelope>"));
+	}
 }

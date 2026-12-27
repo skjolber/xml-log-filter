@@ -25,7 +25,6 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.scanProcessin
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
 import com.github.skjolber.xmlfilter.filter.SingleCharArrayXPathFilter;
-import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 /**
  * 
@@ -43,8 +42,10 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 
 	public CharArrayFilter ranges(final char[] chars, int offset, int length) {		
 
-		PathItem pathItem = this.pathItem;
-		int pathLevel = pathItem.getLevel();
+		int matches = 0;
+		
+		final char[][] elementPaths = this.paths;
+		final char[] attribute = this.attribute;
 		
 		CharArrayFilter filter = new CharArrayFilter();
 		
@@ -65,7 +66,7 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 					}
 				} while(offset < length);
 				if(offset < length) {
-					if(pathItem.hasType() && (type != Type.INCREMENT || chars[offset] != '/')) {
+					if(attribute == null && matches >= elementPaths.length && (type != Type.INCREMENT || chars[offset] != '/')) {
 						// text followed by something else than the end tag, or preceded by child nodes
 						filter.addAnonymizeText(chars, sourceStart, offset - 1);
 						sourceStart = offset - 1;
@@ -75,7 +76,7 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 							if(type == Type.INCREMENT) {
 								type = Type.DECREMENT;
 								// characters: text node
-								if(pathItem.hasType() || (pathLevel == level + 1 && pathItem.hasAttributes())) {
+								if(matches >= elementPaths.length && (attribute == null || level == elementPaths.length)) {
 									if(sourceStart < offset - 1) {
 										filter.add(sourceStart, offset - 1, FILTER_ANON);
 									}
@@ -90,9 +91,8 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 							}
 							level--;
 
-							if(pathLevel > level + 1) {
-								pathItem = pathItem.constrain(level + 1);
-								pathLevel = pathItem.getLevel();
+							if(matches >= level) {
+								matches = level;
 							}
 		
 							offset = scanBeyondStartElement(chars, offset + 2, length); // + 3
@@ -122,7 +122,7 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 								
 								offset = scanBeyondCDataEnd(chars, offset + 10, length); // + 11
 								
-								if(pathItem.hasType() || (pathLevel == level + 1 && pathItem.hasAttributes())) {
+								if((matches >= elementPaths.length && (attribute == null || level == elementPaths.length))) {
 									if(offset - sourceStart > 0) {
 										filter.add(sourceStart + 3, offset - 3, FILTER_ANON);
 									}
@@ -166,7 +166,7 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 						default : {
 							// start element
 							
-							if(pathLevel == level + 1 && !pathItem.isEnd()) {
+							if(matches == level && level < elementPaths.length) {
 								// first match element, then attribute
 								// match element
 								
@@ -184,11 +184,12 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 									offset++;
 								}
 								
-								pathItem = pathItem.matchPath(level + 1, chars, sourceStart, offset);
-								pathLevel = pathItem.getLevel();
-								// if element matches, match attribute
-								if(pathItem.hasAttributes()) {
-									offset = matchAttribute(chars, offset, length, pathItem, filter);
+								if(matchXPath(chars, sourceStart, offset, elementPaths[matches])) {
+									matches++;
+									// if element matches, match attribute
+									if(attribute != null && matches == elementPaths.length) {
+										offset = matchAttribute(chars, offset, length, attribute, filter);
+									}
 								}
 							}
 							
@@ -197,9 +198,8 @@ public class SingleXPathAnonymizeMaxNodeLengthXmlFilter extends SingleCharArrayX
 							
 							if(chars[offset - 2] == '/') {
 								// empty element
-								if(pathLevel > level + 1) {
-									pathItem = pathItem.constrain(level + 1);
-									pathLevel = pathItem.getLevel();
+								if(matches >= level) {
+									matches = level;
 								}
 								
 								// do not increment level

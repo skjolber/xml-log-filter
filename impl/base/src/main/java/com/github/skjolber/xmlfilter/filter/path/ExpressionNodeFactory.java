@@ -93,8 +93,7 @@ public class ExpressionNodeFactory {
 					current.setOverlap(true);
 				} else {
 					copies += count;
-					currentChildren.clear();
-					currentChildren.addAll(merged.getChildren());
+					current.setChildren(merged);
 				}
 			}
 			nodes = nextNodes;
@@ -107,7 +106,7 @@ public class ExpressionNodeFactory {
 	 *
 	 * @param node top node
 	 * @param maxCopies maximum number of nodes to add
-	 * @return (upper bound of) the number of nodes added, or -1 if above the limit, in which case the node is partially merged
+	 * @return the number of nodes added, or -1 if above the limit, in which case the node is partially merged
 	 */
 
 	private static int mergeStars(ExpressionNode node, int maxCopies) {
@@ -121,14 +120,12 @@ public class ExpressionNodeFactory {
 				
 				ExpressionNode starNode = current.find(AbstractXPathFilter.STAR);
 				if(starNode != null) {
-					long count = (long)starNode.size() * (currentChildren.size() - 1);
-					if(copies + count > maxCopies) {
-						return -1;
-					}
-					copies += count;
-					
 					for(ExpressionNode targetNode : currentChildren) {
 						if(starNode != targetNode) {
+							copies += targetNode.countMerge(starNode);
+							if(copies > maxCopies) {
+								return -1;
+							}
 							targetNode.merge(starNode);
 						}
 					}

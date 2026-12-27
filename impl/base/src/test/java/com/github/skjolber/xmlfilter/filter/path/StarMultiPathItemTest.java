@@ -73,4 +73,27 @@ public class StarMultiPathItemTest extends AbstractPathTest {
 		assertSame(next, item.matchPath(1, "secret"));
 		assertSame(next, item.matchPath(1, "secret".toCharArray(), 0, 6));
 	}
+
+	@Test
+	public void testSameFirstCharacter() {
+		// the last two are the same as each other if limited to 8 bits, and not ASCII
+		String[] names = {"name", "number", "n", "\u00e5b", "\u01e5b"};
+		StarMultiPathItem item = new StarMultiPathItem(names, 1, null);
+		PathItem[] next = new PathItem[names.length];
+		for(int i = 0; i < names.length; i++) {
+			next[i] = new EndPathItem(2, item, null);
+			item.setNext(next[i], i);
+		}
+		PathItem any = new EndPathItem(2, item, null);
+		item.setAny(any);
+		for(int i = 0; i < names.length; i++) {
+			assertSame(next[i], item.matchPath(1, names[i]), names[i]);
+			char[] chars = ("<" + names[i] + ">").toCharArray();
+			assertSame(next[i], item.matchPath(1, chars, 1, chars.length - 1), names[i]);
+		}
+		for(String name : new String[] {"nam", "names", "nombre", "\u02e5b", "x"}) {
+			assertSame(any, item.matchPath(1, name), name);
+			assertSame(any, item.matchPath(1, name.toCharArray(), 0, name.length()), name);
+		}
+	}
 }

@@ -2,11 +2,9 @@ package com.github.skjolber.xmlfilter.filter.path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -21,11 +19,11 @@ public class PathNamesTest {
 		Arrays.fill(types, FilterType.ANON);
 		ExpressionNode root = new ExpressionNodeFactory().toExpressionNode(expressions, types);
 
-		Map<List<String>, PathNames> pathNames = new HashMap<>();
-		PathItem item = new PathItemFactory().create(null, root, 1, pathNames);
+		PathItem item = new PathItemFactory().create(root);
 		
-		// a, b, c at the first level, then x, y (two times) and y, x
-		assertEquals(3, pathNames.size());
+		// a and b have x, y; and c has y, x
+		assertSame(root.find("a").getPathNames(), root.find("b").getPathNames());
+		assertNotSame(root.find("a").getPathNames(), root.find("c").getPathNames());
 
 		// each item still has its own position 
 		PathItem a = item.matchPath(1, "a");

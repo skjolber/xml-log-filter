@@ -24,6 +24,15 @@ public class AnyPathFilters {
 		}
 		
 		// index by length and first character
+		int[][] counts = new int[maxLength + 1][];
+		for(String name : names.keySet()) {
+			int length = name.length();
+			if(counts[length] == null) {
+				counts[length] = new int[256];
+			}
+			counts[length][name.charAt(0) & 0xFF]++;
+		}
+		
 		AnyPathFilter[][][] filters = new AnyPathFilter[maxLength + 1][][];
 		for(Map.Entry<String, FilterType> entry : names.entrySet()) {
 			AnyPathFilter filter = new AnyPathFilter(entry.getKey(), entry.getValue());
@@ -33,14 +42,10 @@ public class AnyPathFilters {
 			if(filters[length] == null) {
 				filters[length] = new AnyPathFilter[256][];
 			}
-			AnyPathFilter[] existing = filters[length][first];
-			if(existing == null) {
-				filters[length][first] = new AnyPathFilter[]{filter};
-			} else {
-				AnyPathFilter[] updated = Arrays.copyOf(existing, existing.length + 1);
-				updated[existing.length] = filter;
-				filters[length][first] = updated;
+			if(filters[length][first] == null) {
+				filters[length][first] = new AnyPathFilter[counts[length][first]];
 			}
+			filters[length][first][--counts[length][first]] = filter;
 		}
 		return new AnyPathFilters(filters, names);
 	}

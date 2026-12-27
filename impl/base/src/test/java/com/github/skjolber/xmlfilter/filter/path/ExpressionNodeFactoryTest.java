@@ -47,7 +47,7 @@ public class ExpressionNodeFactoryTest {
 		String[] expressions = new String[]{"/a/b/c/d/e", "/a/*/*/*/f"};
 
 		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
-		assertNotNull(expressionNode);
+		assertEquals("a\n b\n  c\n   d\n    e (ANON)\n    f (PRUNE)\n   *\n    f (PRUNE)\n  *\n   *\n    f (PRUNE)\n *\n  *\n   *\n    f (PRUNE)", expressionNode.print());
 	}
 	
 	@Test
@@ -56,7 +56,7 @@ public class ExpressionNodeFactoryTest {
 		String[] expressions = new String[]{"/a/*/*/*/*/e", "/a/*/*/*/f"};
 
 		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
-		assertNotNull(expressionNode);
+		assertEquals("a\n *\n  *\n   *\n    *\n     e (ANON)\n    f (PRUNE)\n     e (ANON)", expressionNode.print());
 	}
 
 	@Test
@@ -65,7 +65,7 @@ public class ExpressionNodeFactoryTest {
 		String[] expressions = new String[]{"/a/b/c/d/e", "/a/*/*/*/f", "/a/*/*/*/g"};
 
 		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
-		assertNotNull(expressionNode);
+		assertEquals("a\n b\n  c\n   d\n    e (ANON)\n    f (PRUNE)\n    g (ANON)\n   *\n    f (PRUNE)\n    g (ANON)\n  *\n   *\n    f (PRUNE)\n    g (ANON)\n *\n  *\n   *\n    f (PRUNE)\n    g (ANON)", expressionNode.print());
 	}
 	
 	@Test
@@ -74,7 +74,7 @@ public class ExpressionNodeFactoryTest {
 		String[] expressions = new String[]{"/a/b/c/d/e/i", "/a/*/*/*/e/i", "/a/*/*/*/g/i"};
 
 		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
-		assertNotNull(expressionNode);
+		assertEquals("a\n b\n  c\n   d\n    e\n     i (PRUNE)\n    g\n     i (ANON)\n   *\n    e\n     i (PRUNE)\n    g\n     i (ANON)\n  *\n   *\n    e\n     i (PRUNE)\n    g\n     i (ANON)\n *\n  *\n   *\n    e\n     i (PRUNE)\n    g\n     i (ANON)", expressionNode.print());
 	}
 
 	@Test
@@ -163,5 +163,66 @@ public class ExpressionNodeFactoryTest {
 		
 		assertTrue(root.find("r").isOverlap());
 		assertEquals(1, root.find("r").find("x").getChildren().size());
+	}
+
+	@Test
+	public void testOnlyAddedNodesCount() {
+		// the same names at several levels, so nothing to copy: /name0, /*/name0, /*/*/name0 ...
+		int names = 10;
+		int levels = 5;
+		String[] expressions = new String[names * levels];
+		for(int i = 0; i < expressions.length; i++) {
+			StringBuilder builder = new StringBuilder();
+			for(int k = 0; k < levels - 1; k++) {
+				builder.append(k < i / names ? "/*" : "/a");
+			}
+			expressions[i] = builder.append("/name").append(i % names).toString();
+		}
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.ANON);
+		
+		ExpressionNode unmerged = new ExpressionNodeFactory(0).toExpressionNode(expressions, types);
+		assertTrue(unmerged.isOverlap());
+
+		// a and * have the same names below, so only the missing nodes count
+		ExpressionNode merged = new ExpressionNodeFactory(100000).toExpressionNode(expressions, types);
+		int copies = merged.size() - unmerged.size();
+		assertEquals(merged.print(), new ExpressionNodeFactory(copies).toExpressionNode(expressions, types).print());
+		assertTrue(new ExpressionNodeFactory(copies - 1).toExpressionNode(expressions, types).isOverlap());
+	}
+
+	@Test
+	public void testLimitIsShared() {
+		// one copy each
+		String[] expressions = {"/a/b/x", "/a/*/y", "/r/b/x", "/r/*/y"};
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.ANON);
+
+		ExpressionNode root = new ExpressionNodeFactory(1).toExpressionNode(expressions, types);
+		assertFalse(root.find("a").isOverlap());
+		assertTrue(root.find("r").isOverlap());
+
+		root = new ExpressionNodeFactory(2).toExpressionNode(expressions, types);
+		assertFalse(root.find("a").isOverlap());
+		assertFalse(root.find("r").isOverlap());
+	}
+
+	@Test
+	public void testManyNames() {
+		String[] expressions = new String[1000];
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.ANON);
+		for(int i = 0; i < expressions.length; i++) {
+			// each path is there two times
+			expressions[i] = "/a/name" + i % 500;
+		}
+		types[700] = FilterType.PRUNE;
+		
+		ExpressionNode a = expressionNodeFactory.toExpressionNode(expressions, types).find("a");
+		assertEquals(500, a.getChildren().size());
+		for(int i = 0; i < 500; i++) {
+			assertEquals("name" + i, a.getChildren().get(i).getPath());
+			assertEquals(i == 200 ? FilterType.PRUNE : FilterType.ANON, a.find("name" + i).getFilterType());
+		}
 	}
 }

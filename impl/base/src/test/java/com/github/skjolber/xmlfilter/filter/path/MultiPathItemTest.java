@@ -72,4 +72,25 @@ public class MultiPathItemTest {
 		assertSame(next, item.matchPath(1, "secret"));
 		assertSame(next, item.matchPath(1, "secret".toCharArray(), 0, 6));
 	}
+
+	@Test
+	public void testSameFirstCharacter() {
+		// the last two are the same as each other if limited to 8 bits, and not ASCII
+		String[] names = {"name", "number", "n", "\u00e5b", "\u01e5b"};
+		MultiPathItem item = new MultiPathItem(names, 1, null);
+		PathItem[] next = new PathItem[names.length];
+		for(int i = 0; i < names.length; i++) {
+			next[i] = new EndPathItem(2, item, null);
+			item.setNext(next[i], i);
+		}
+		for(int i = 0; i < names.length; i++) {
+			assertSame(next[i], item.matchPath(1, names[i]), names[i]);
+			char[] chars = ("<" + names[i] + ">").toCharArray();
+			assertSame(next[i], item.matchPath(1, chars, 1, chars.length - 1), names[i]);
+		}
+		for(String name : new String[] {"nam", "names", "nombre", "\u02e5b", "x"}) {
+			assertSame(item, item.matchPath(1, name), name);
+			assertSame(item, item.matchPath(1, name.toCharArray(), 0, name.length()), name);
+		}
+	}
 }
