@@ -28,6 +28,8 @@ Features:
 
 The processors have all been validated to handle valid documents using the [latest] W3C XML test suite.
 
+Try the [live demo](https://skjolber.github.io/xml-log-filter/), which runs the filters in the browser (compiled to JavaScript by [TeaVM](https://teavm.org/)).
+
 Bugs, feature suggestions and help requests can be filed with the [issue-tracker].
 
 ## License

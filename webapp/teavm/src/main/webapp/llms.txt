@@ -1,0 +1,31 @@
+# xml-log-filter
+
+> Java library which masks, redacts or removes sensitive elements and attributes (passwords, tokens, personal data) in XML, and truncates long text and CDATA nodes, before the XML is handed on to other systems, such as logging. It reads, filters and writes the document in a single pass, without an object model. Java 11 or later, Apache 2.0, on Maven Central as `com.github.skjolber.xml-log-filter:xml-log-filter-core`.
+
+Facts:
+
+- Operations: anonymize (mask) element content and attribute values, prune (remove) subtrees, truncate long text and CDATA nodes, indent, remove the XML declaration.
+- Targets: `/a/b/c`, `/a/*/c`, `//c` for elements, and `/a/b/@c` or `/a/b/@*` for attributes (anonymize only). No predicates or other XPath syntax.
+- Expressions use local names; namespace prefixes in the document are ignored.
+- Input: `String`, `char[]` or `Reader`. Filters are thread-safe: create once and reuse.
+- It does not validate the document; it is for XML which is known to be well-formed.
+- Modules for CXF (`xml-log-filter-cxf`) and JAX-RS (`xml-log-filter-jax-rs`) log requests and responses.
+
+Minimal use:
+
+```java
+XmlFilter filter = XmlFilterBuilder.newXmlFilter().anonymize("//password", "/order/customer/@ssn").build();
+String filtered = filter.process(xml); // null if the document could not be filtered
+```
+
+## Documentation
+
+- [README](https://raw.githubusercontent.com/skjolber/xml-log-filter/master/README.md): dependency, operations, expression syntax
+- [CXF module](https://raw.githubusercontent.com/skjolber/xml-log-filter/master/frameworks/cxf/README.md)
+- [JAX-RS module](https://raw.githubusercontent.com/skjolber/xml-log-filter/master/frameworks/jax-rs/README.md)
+
+## Optional
+
+- [Source](https://github.com/skjolber/xml-log-filter)
+- [Live demo](https://skjolber.github.io/xml-log-filter/): the library compiled to JavaScript, in the browser
+- [json-log-filter](https://github.com/skjolber/json-log-filter): the same for JSON

@@ -17,6 +17,7 @@
 package com.github.skjolber.xmlfilter.core;
 
 import com.github.skjolber.indent.Indent;
+import com.github.skjolber.indent.LinebreakType;
 import com.github.skjolber.xmlfilter.XmlFilter;
 
 public class XmlFilterBuilder {
@@ -70,6 +71,7 @@ public class XmlFilterBuilder {
 	
 	public XmlFilterBuilder withIdent() {
 		factory.setIndent(true);
+		factory.setIndentLinebreakType(LinebreakType.LineFeed);
 		
 		return this;
 	}
@@ -77,6 +79,7 @@ public class XmlFilterBuilder {
 	public XmlFilterBuilder withSpaceIndent(int count) {
 		factory.setIndentCharacter(' ');
 		factory.setIndentCount(count);
+		factory.setIndentLinebreakType(LinebreakType.LineFeed);
 		
 		return this;
 	}
@@ -84,6 +87,7 @@ public class XmlFilterBuilder {
 	public XmlFilterBuilder withTabIndent() {
 		factory.setIndentCharacter('\t');
 		factory.setIndentCount(1);
+		factory.setIndentLinebreakType(LinebreakType.LineFeed);
 		
 		return this;
 	}
@@ -91,6 +95,7 @@ public class XmlFilterBuilder {
 	public XmlFilterBuilder with(char character, int count) {
 		factory.setIndentCharacter(character);
 		factory.setIndentCount(count);
+		factory.setIndentLinebreakType(LinebreakType.LineFeed);
 		
 		return this;
 	}

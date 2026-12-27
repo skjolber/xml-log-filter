@@ -105,6 +105,7 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				if(event == XMLStreamConstants.END_ELEMENT && pathItem.getLevel() == level + 1) {
 					filterMatches++;
 					if(this.filterMatches <= filterMatches) {
+						writer.writeEndElement();
 						move(reader, writer);
 						
 						return;
@@ -121,6 +122,8 @@ public class SingleXPathAnonymizeStAXSoapHeaderXmlFilter extends AbstractSingleX
 				
 				if(level == 1 && !anonymize && reader.getLocalName().equals(BODY)) {
 					// all headers processed
+					writeStartElement(reader, writer);
+					writeAttributes(reader, writer);
 					move(reader, writer);
 					
 					return;

@@ -134,17 +134,14 @@ public abstract class AbstractXmlFilter implements XmlFilter {
 		char[] chars = new char[4 * 1024];
 
 		StringWriter writer = new StringWriter(chars.length);
-		int offset = 0;
 		int read;
 		do {
-			read = reader.read(chars, offset, chars.length);
+			read = reader.read(chars, 0, chars.length);
 			if(read == -1) {
 				break;
 			}
 			
 			writer.write(chars, 0, read);
-
-			offset += read;
 		} while(true);
 
 		return process(writer.toString(), output);

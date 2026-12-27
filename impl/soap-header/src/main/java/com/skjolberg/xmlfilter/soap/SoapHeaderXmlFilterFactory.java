@@ -45,7 +45,7 @@ public class SoapHeaderXmlFilterFactory extends DefaultXmlFilterFactory {
 				if(isSinglePruneFilter() && pruneFilters[0].startsWith("/Envelope/Header/")) {
 					return new SingleXPathPruneSoapHeaderXmlFilter(true, pruneFilters[0], maxFilterMatches);
 				} else if(isSingleAnonymizeFilter() && anonymizeFilters[0].startsWith("/Envelope/Header/")) {
-					return new SingleXPathPruneSoapHeaderXmlFilter(true, anonymizeFilters[0], maxFilterMatches);
+					return new SingleXPathAnonymizeSoapHeaderXmlFilter(true, anonymizeFilters[0], maxFilterMatches);
 				}
 			}
 		}

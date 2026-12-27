@@ -116,4 +116,22 @@ public class AbstractXmlFilterTest {
 		});
 	}
 
+	@Test
+	public void process_readerWithoutLength_returnsTrue() throws IOException {
+		DefaultXmlFilter defaultXmlFilter = new DefaultXmlFilter(true, -1, -1, Integer.MAX_VALUE);
+		
+		// shorter and longer than the read buffer
+		for(int length : new int[] {1, 5000, 20000}) {
+			StringBuilder xml = new StringBuilder("<a>");
+			for(int i = 0; i < length; i++) {
+				xml.append((char)('a' + i % 26));
+			}
+			xml.append("</a>");
+			
+			StringBuilder output = new StringBuilder();
+			assertThat(defaultXmlFilter.process(new StringReader(xml.toString()), output), is(true));
+			assertThat(output.toString(), is(xml.toString()));
+		}
+	}
+
 }

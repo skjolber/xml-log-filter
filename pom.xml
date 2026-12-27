@@ -538,6 +538,17 @@
 			</modules>
 		</profile>
 		<profile>
+			<!--
+				Demo of the filters, compiled to JavaScript using TeaVM. Build with
+				mvn package -P webapp -pl webapp/teavm -am
+				The GitHub Pages workflow uses this profile to build and deploy the static site.
+			-->
+			<id>webapp</id>
+			<modules>
+				<module>webapp/teavm</module>
+			</modules>
+		</profile>
+		<profile>
 			<id>java11</id>
 			<modules>
 				<module>examples/java-11</module>

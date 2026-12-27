@@ -77,6 +77,8 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPath
 				
 				if(level == 1 && reader.getLocalName().equals(BODY)) {
 					// all headers processed
+					writeStartElement(reader, writer);
+					writeAttributes(reader, writer);
 					move(reader, writer);
 					
 					return;
@@ -98,6 +100,7 @@ public class SingleXPathPruneStAXSoapHeaderXmlFilter extends AbstractSingleXPath
 
 						filterMatches++;
 						if(this.filterMatches <= filterMatches) {
+							writer.writeEndElement();
 							move(reader, writer);
 							
 							return;
