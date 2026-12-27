@@ -243,7 +243,7 @@ public class PathItemFactoryTest extends AbstractPathTest {
 	public void testLookupTablesBelowOverlap() {
 		// few names below g, many names below h
 		List<String> expressions = new ArrayList<>(Arrays.asList("/*/z", "/g/i/a", "/g/i/b"));
-		for(int i = 0; i <= OverlapPathItem.MAX_NAMES_WITHOUT_TABLE; i++) {
+		for(int i = 0; i <= OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLE; i++) {
 			expressions.add("/h/i/n" + i);
 		}
 		FilterType[] types = new FilterType[expressions.size()];

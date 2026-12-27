@@ -14,7 +14,7 @@ import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
  * when there is a match. So memory use is limited by the number of expressions and the depth of the document.
  */
 
-public class OverlapPathItem extends PathItem {
+public class OverlappingStarPathItem extends PathItem {
 
 	/** Lookup tables take about 1 KB, and are not worth it for a few names */
 	static final int MAX_NAMES_WITHOUT_TABLE = 4;
@@ -132,11 +132,11 @@ public class OverlapPathItem extends PathItem {
 	private final Node[] nodes;
 	private final int count;
 
-	public OverlapPathItem(int level, PathItem parent, ExpressionNode node) {
+	public OverlappingStarPathItem(int level, PathItem parent, ExpressionNode node) {
 		this(level, parent, new Node[] {Node.create(node)}, 1);
 	}
 
-	private OverlapPathItem(int level, PathItem parent, Node[] nodes, int count) {
+	private OverlappingStarPathItem(int level, PathItem parent, Node[] nodes, int count) {
 		super(level, parent);
 		this.nodes = nodes;
 		this.count = count;
@@ -210,7 +210,7 @@ public class OverlapPathItem extends PathItem {
 			// everything below pruned elements is skipped
 			item = new EndPathItem(level + 1, this, filterType);
 		} else {
-			item = new OverlapPathItem(level + 1, this, matches, matchCount);
+			item = new OverlappingStarPathItem(level + 1, this, matches, matchCount);
 			item.filterType = filterType;
 		}
 		

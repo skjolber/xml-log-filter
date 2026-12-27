@@ -44,7 +44,7 @@ public class PathItemFactory {
 					}
 				}
 				// there are no lookup tables for a few names below an overlap
-				if(!overlap || names.size() > OverlapPathItem.MAX_NAMES_WITHOUT_TABLE) {
+				if(!overlap || names.size() > OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLE) {
 					node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
 				}
 			}
@@ -81,7 +81,7 @@ public class PathItemFactory {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
 		if(node.isOverlap()) {
-			return new OverlapPathItem(level, parent, node);
+			return new OverlappingStarPathItem(level, parent, node);
 		}
 		
 		ExpressionNode star = node.find(AbstractXPathFilter.STAR);
