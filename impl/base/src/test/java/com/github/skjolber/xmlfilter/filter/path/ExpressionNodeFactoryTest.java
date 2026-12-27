@@ -1,0 +1,131 @@
+package com.github.skjolber.xmlfilter.filter.path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
+
+public class ExpressionNodeFactoryTest {
+
+	private ExpressionNodeFactory expressionNodeFactory = new ExpressionNodeFactory();
+
+	@Test
+	public void test1() {
+		FilterType[] types = new FilterType[] {FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/c"};
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		
+		assertEquals("a\n b\n  c (ANON)", expressionNode.print());
+	}
+
+	@Test
+	public void testWildcard() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE};
+		String[] expressions = new String[]{"/a/*/c/d", "/a/*/*/c"};
+
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		
+		assertEquals(
+				  "a\n"
+				+ " *\n"
+				+ "  c\n"
+				+ "   d (ANON)\n"
+				+ "   c (PRUNE)\n"
+				+ "  *\n"
+				+ "   c (PRUNE)", expressionNode.print());
+	}
+
+	@Test
+	public void testWildcard2() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE};
+		String[] expressions = new String[]{"/a/b/c/d/e", "/a/*/*/*/f"};
+
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		assertNotNull(expressionNode);
+	}
+	
+	@Test
+	public void testWildcard3() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE};
+		String[] expressions = new String[]{"/a/*/*/*/*/e", "/a/*/*/*/f"};
+
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		assertNotNull(expressionNode);
+	}
+
+	@Test
+	public void testWildcard4() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE, FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/c/d/e", "/a/*/*/*/f", "/a/*/*/*/g"};
+
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		assertNotNull(expressionNode);
+	}
+	
+	@Test
+	public void testWildcard5() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE, FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/c/d/e/i", "/a/*/*/*/e/i", "/a/*/*/*/g/i"};
+
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		assertNotNull(expressionNode);
+	}
+
+	@Test
+	public void testDuplicateExpressions() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE};
+		String[] expressions = new String[]{"/a/b/c", "/a/b/c"};
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, types);
+		assertNotNull(expressionNode);
+		assertEquals(
+				  "a\n"
+				+ " b\n"
+				+ "  c (PRUNE)", expressionNode.print());
+	}
+
+
+	@Test
+	public void testListVariant() {
+		// Test toExpressionNode(List, List) variant
+		FilterType[] types = new FilterType[] {FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/c"};
+		ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(
+			java.util.Arrays.asList(expressions),
+			java.util.Arrays.asList(types));
+		assertNotNull(expressionNode);
+	}
+
+	@Test
+	public void testSamePathPrunePrecedence() {
+		FilterType[] pruneFirst = new FilterType[] {FilterType.PRUNE, FilterType.ANON};
+		FilterType[] anonymizeFirst = new FilterType[] {FilterType.ANON, FilterType.PRUNE};
+
+		assertEquals("a\n b (PRUNE)", expressionNodeFactory.toExpressionNode(new String[] {"/a/b", "/a/b"}, pruneFirst).print());
+		assertEquals("a\n b (PRUNE)", expressionNodeFactory.toExpressionNode(new String[] {"/a/b", "/a/b"}, anonymizeFirst).print());
+		assertEquals("a\n b (PRUNE)", expressionNodeFactory.toExpressionNode(new String[] {"/a/b", "/a/b"}, pruneFirst).print());
+	}
+
+	@Test
+	public void testAttributes() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.ANON, FilterType.ANON, FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/@k", "/a/b/@l", "/a/b/@k", "/a/b"};
+		assertEquals("a\n b @k @l (ANON)", expressionNodeFactory.toExpressionNode(expressions, types).print());
+	}
+
+	@Test
+	public void testAnonymizedElementDoesNotCoverExpressionsBelow() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE, FilterType.ANON};
+		String[] expressions = new String[]{"/a", "/a/b", "/a/c/@k"};
+		assertEquals("a (ANON)\n b (PRUNE)\n c @k", expressionNodeFactory.toExpressionNode(expressions, types).print());
+	}
+
+	@Test
+	public void testWildcardAppliesToSiblings() {
+		FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.ANON, FilterType.PRUNE, FilterType.ANON};
+		String[] expressions = new String[]{"/a/b/@k", "/a/*/@l", "/a/*/c", "/a/b/c"};
+		assertEquals("a\n b @k @l\n  c (PRUNE)\n * @l\n  c (PRUNE)", expressionNodeFactory.toExpressionNode(expressions, types).print());
+	}
+}

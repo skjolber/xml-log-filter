@@ -25,6 +25,8 @@ import static com.github.skjolber.xmlfilter.filter.CharArrayFilter.skipSubtree;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
 import com.github.skjolber.xmlfilter.filter.MultiCharArrayXPathFilter;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
+import com.github.skjolber.xmlfilter.filter.path.any.AnyPathFilters;
 
 /**
  * 
@@ -48,8 +50,8 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 		 *  
 		 */
 		
-		final int[] elementMatches = new int[elementFilters.length];
-		final int[] attributeMatches = new int[attributeFilters.length];
+		PathItem pathItem = this.pathItem;
+		final AnyPathFilters anyPathFilters = this.anyPathFilters;
 
 		boolean anon = false;
 		int anonLevel = 0; // level of the outermost anonymized element, 0 if none
@@ -102,16 +104,11 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 							}
 
 							// constrain matches
-							if(level < elementFilterStart.length) {
-								constrainMatches(elementMatches, level);
-							}
+							pathItem = pathItem.constrain(level + 1);
 							if(level < anonLevel) {
 								// end of anonymized subtree
 								anonLevel = 0;
 								anon = false;
-							}
-							if(level < attributeFilterStart.length) {
-								constrainAttributeMatches(attributeMatches, level);
 							}
 
 							offset = scanBeyondStartElement(chars, offset + 2, length); // + 3
@@ -202,24 +199,22 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 								offset++;
 							}
 
-							if(level < elementFilterStart.length) {
-								// match again any higher filter
-								if(matchElements(chars, sourceStart, offset, level, elementMatches)) {
-									for(int i = elementFilterStart[level]; i < elementFilterEnd[level]; i++) {
-										if(elementMatches[i] == level) {
-											// matched
-											if(elementFilters[i].filterType == FilterType.ANON) {
-												anon = true;
-											} else if(elementFilters[i].filterType == FilterType.PRUNE) {
-												prune = true;
-											}
-										}
+							boolean filterAttributes = false;
+							if(pathItem.getLevel() == level) {
+								pathItem = pathItem.matchPath(level, chars, sourceStart, offset);
+								if(pathItem.getLevel() > level) {
+									// matched
+									if(pathItem.getType() == FilterType.ANON) {
+										anon = true;
+									} else if(pathItem.getType() == FilterType.PRUNE) {
+										prune = true;
 									}
+									filterAttributes = pathItem.hasAttributes();
 								}
 							}
 							
-							if(anyElementFilters != null) {
-								FilterType filterType = matchAnyElements(chars, sourceStart, offset);
+							if(anyPathFilters != null) {
+								FilterType filterType = anyPathFilters.matchPath(chars, sourceStart, offset);
 								if(filterType == FilterType.ANON) {
 									anon = true;
 								} else if(filterType == FilterType.PRUNE) {
@@ -232,9 +227,8 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 								anonLevel = level;
 							}
 
-							if(level < attributeFilterStart.length) {
-								// match again any higher filter
-								offset = matchAttributeFilter(chars, offset, length, attributeMatches, filter, sourceStart, level);								
+							if(filterAttributes) {
+								offset = matchAttributeFilter(chars, offset, length, pathItem, filter);
 							} else {
 								offset = scanBeyondStartElement(chars, offset, length);
 								
@@ -248,16 +242,11 @@ public class MultiXPathMaxNodeLengthXmlFilter extends MultiCharArrayXPathFilter 
 								level--;
 								
 								// constrain matches
-								if(level < elementFilterStart.length) {
-									constrainMatches(elementMatches, level);
-								}
+								pathItem = pathItem.constrain(level + 1);
 								if(level < anonLevel) {
 									// end of anonymized subtree
 									anonLevel = 0;
 									anon = false;
-								}
-								if(level < attributeFilterStart.length) {
-									constrainAttributeMatches(attributeMatches, level);
 								}
 							} else if(prune) {
 								filter.add(offset, offset = skipSubtree(chars, offset, length), FILTER_PRUNE);

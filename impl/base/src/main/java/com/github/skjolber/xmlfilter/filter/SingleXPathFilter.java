@@ -21,35 +21,8 @@ import com.github.skjolber.indent.Indent;
 
 public abstract class SingleXPathFilter extends AbstractSingleXPathXmlFilter {
 
-	protected final String[] pathStrings;
-	protected final String attributeString;
-	
 	public SingleXPathFilter(boolean declaration, Indent indentation, int maxTextNodeLength, int maxCDATANodeLength, String expression, FilterType type) {
 		super(declaration, indentation, maxTextNodeLength, maxCDATANodeLength, expression, type);
-		
-		if(expression.startsWith(AbstractXPathFilter.ANY_PREFIX)) {
-			throw new IllegalArgumentException("Any element expression not supported");
-		}
-
-		String[] paths = parse(expression);
-		if(paths[paths.length - 1].charAt(0) == '@') {
-			//remove @
-			if(type == FilterType.PRUNE) {
-				throw new IllegalArgumentException("Attribute match XPath for prune not supported");
-			}
-			this.attributeString = intern(paths[paths.length - 1].substring(1));
-			
-			String[] elementPath = new String[paths.length - 1];
-			System.arraycopy(paths, 0, elementPath, 0, elementPath.length);
-			
-			paths = elementPath;
-		} else {
-			this.attributeString = null;
-		}
-		for(int i = 0; i < paths.length; i++) {
-			paths[i] = intern(paths[i]);
-		}
-		this.pathStrings = paths;
 	}
 
 }

@@ -1,0 +1,67 @@
+package com.github.skjolber.xmlfilter.filter.path;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter;
+import com.github.skjolber.xmlfilter.filter.AbstractXPathFilter.FilterType;
+
+public class PathItemFactory {
+
+	public PathItem create(ExpressionNode root) {
+		// index 1 ... n so that easier to use in filters
+		return create(null, root, 1);
+	}
+	
+	protected PathItem create(PathItem parent, ExpressionNode node, int level) {
+		PathItem pathItem = createItem(parent, node, level);
+		pathItem.setFilterType(node.getFilterType());
+		pathItem.setAttributes(node.getAttributes());
+		return pathItem;
+	}
+
+	private PathItem createItem(PathItem parent, ExpressionNode node, int level) {
+		List<ExpressionNode> children = new ArrayList<>(node.getChildren());
+		if(children.isEmpty() || node.getFilterType() == FilterType.PRUNE) {
+			// everything below pruned elements is skipped
+			return new EndPathItem(level, parent, node.getFilterType());
+		}
+		
+		ExpressionNode star = node.find(AbstractXPathFilter.STAR);
+		if(children.size() == 1) {
+			ExpressionNode child = children.get(0);
+			
+			if(star != null) {
+				StarPathItem starPathItem = new StarPathItem(level, parent);
+				starPathItem.setNext(create(starPathItem, child, level + 1));
+				return starPathItem;
+			}
+			SinglePathItem singlePathItem = new SinglePathItem(level, child.getPath(), parent);
+			singlePathItem.setNext(create(singlePathItem, child, level + 1));
+			return singlePathItem;
+		}
+		
+		children.remove(star);
+		
+		List<String> names = new ArrayList<>();
+		for(ExpressionNode child : children) {
+			names.add(child.getPath());
+		}
+
+		if(star != null) {
+			StarMultiPathItem starMultiPathItem = new StarMultiPathItem(names, level, parent);
+			for(int k = 0; k < children.size(); k++) {
+				starMultiPathItem.setNext(create(starMultiPathItem, children.get(k), level + 1), k);
+			}
+			starMultiPathItem.setAny(create(starMultiPathItem, star, level + 1));
+			return starMultiPathItem;
+		}
+		
+		MultiPathItem multiPathItem = new MultiPathItem(names, level, parent);
+		for(int k = 0; k < children.size(); k++) {
+			multiPathItem.setNext(create(multiPathItem, children.get(k), level + 1), k);
+		}
+		return multiPathItem;
+	}
+	
+}

@@ -11,6 +11,7 @@ import org.codehaus.stax2.XMLStreamReader2;
 import org.codehaus.stax2.XMLStreamWriter2;
 
 import com.github.skjolber.xmlfilter.filter.CharArrayFilter;
+import com.github.skjolber.xmlfilter.filter.path.PathItem;
 
 public class SingleXPathPruneMaxNodeLengthStAXXmlFilter extends AbstractSingleXPathStAXXmlFilter {
 
@@ -55,9 +56,7 @@ public class SingleXPathPruneMaxNodeLengthStAXXmlFilter extends AbstractSingleXP
 	public void copy(XMLStreamReader2 reader, XMLStreamWriter2 writer, StringBuilderWriter stringBuilderWriter) throws XMLStreamException {
 		// number of elements read in
 
-		int matches = 0;
-		
-		final String[] elementPaths = this.pathStrings;
+		PathItem pathItem = this.pathItem;
 		
 		int level = 0;
 
@@ -77,26 +76,22 @@ public class SingleXPathPruneMaxNodeLengthStAXXmlFilter extends AbstractSingleXP
 				
 				writeAttributes(reader, writer);
 				
-				if(matches == level && level < elementPaths.length) {
+				if(pathItem.getLevel() == level + 1 && !pathItem.isEnd()) {
 					// first match element, then attribute
 					// match element
 					
-					if(matchXPath(reader.getLocalName(), elementPaths[matches])) {
-						matches++;
+					pathItem = pathItem.matchPath(level + 1, reader.getLocalName());
+					if(pathItem.isEnd()) {
+						skip(reader);
+
+						writer.writeComment(CharArrayFilter.FILTER_PRUNE_MESSAGE);
+
+						// don't increment level
+						pathItem = pathItem.constrain(level + 1);
 						
-						// if element matches, match attribute
-						if(matches == elementPaths.length) {
-							skip(reader);
-
-							writer.writeComment(CharArrayFilter.FILTER_PRUNE_MESSAGE);
-
-							// don't increment level
-							matches = level;
-							
-							writer.writeFullEndElement();
-							
-							break;
-						}
+						writer.writeFullEndElement();
+						
+						break;
 					}
 				}
 				
@@ -107,9 +102,7 @@ public class SingleXPathPruneMaxNodeLengthStAXXmlFilter extends AbstractSingleXP
 				break;
 			case XMLStreamConstants.END_ELEMENT:
 				level--;
-				if(matches >= level) {
-					matches = level;
-				}
+				pathItem = pathItem.constrain(level + 1);
 				writer.writeFullEndElement();
 				break;
 			case XMLStreamConstants.CHARACTERS: {
