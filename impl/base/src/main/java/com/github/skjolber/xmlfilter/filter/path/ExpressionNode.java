@@ -1,6 +1,8 @@
 package com.github.skjolber.xmlfilter.filter.path;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -89,15 +91,34 @@ public class ExpressionNode {
 	}
 
 	public ExpressionNode copy() {
+		// not recursive, so that long paths do not overflow the stack
+		ExpressionNode root = copyWithoutChildren();
+
+		Deque<ExpressionNode> sources = new ArrayDeque<>();
+		Deque<ExpressionNode> targets = new ArrayDeque<>();
+		sources.add(this);
+		targets.add(root);
+		while(!sources.isEmpty()) {
+			ExpressionNode source = sources.removeLast();
+			ExpressionNode target = targets.removeLast();
+			for (ExpressionNode child : source.children) {
+				ExpressionNode childCopy = child.copyWithoutChildren();
+				target.add(childCopy);
+
+				sources.add(child);
+				targets.add(childCopy);
+			}
+		}
+		return root;
+	}
+
+	private ExpressionNode copyWithoutChildren() {
 		ExpressionNode copy = new ExpressionNode();
 		copy.path = path;
 		copy.index = index;
 		copy.overlap = overlap;
 		copy.filterType = filterType;
 		copy.attributes.addAll(attributes);
-		for (ExpressionNode child : children) {
-			copy.add(child.copy());
-		}
 		return copy;
 	}
 	
@@ -139,9 +160,14 @@ public class ExpressionNode {
 	 */
 
 	public int size() {
-		int size = 1;
-		for (ExpressionNode child : children) {
-			size += child.size();
+		// not recursive, so that long paths do not overflow the stack
+		int size = 0;
+		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		nodes.add(this);
+		while(!nodes.isEmpty()) {
+			ExpressionNode node = nodes.removeLast();
+			size++;
+			nodes.addAll(node.children);
 		}
 		return size;
 	}

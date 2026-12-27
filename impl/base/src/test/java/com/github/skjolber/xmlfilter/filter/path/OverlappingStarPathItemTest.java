@@ -88,7 +88,7 @@ public class OverlappingStarPathItemTest {
 
 	@Test
 	public void testLongPathsDoNotOverflowStack() throws Exception {
-		// the long path is covered by /a/*, but still in the tree, since the wildcards are not merged
+		// the long path is not merged, as the wildcards are above the limit
 		String[] expressions = {"/a/*", "/a".repeat(20_000), "/*" + "/b".repeat(515), "/c/d"};
 		FilterType[] types = {FilterType.ANON, FilterType.ANON, FilterType.ANON, FilterType.ANON};
 
